@@ -517,7 +517,7 @@ textarea {
   color: var(--color-ink-2);
 }
 
-/* Sign-in button & dropdown library card */
+/* Download (sign-in, when local.mjs serves the page) button & dropdown card */
 .access summary {
   position: relative;
   isolation: isolate;
@@ -1366,7 +1366,7 @@ label:has(input) {
   -webkit-tap-highlight-color: transparent;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .tag:hover {
+  .tag:where(:has(input)):hover {
     translate: 0 -2px;
     box-shadow:
       var(--shadow-tag),
@@ -1374,7 +1374,7 @@ label:has(input) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tag:active {
+  .tag:where(:has(input)):active {
     scale: 0.94;
     transition-duration: var(--dur-long), var(--dur-micro), var(--dur-micro), var(--dur-long);
   }
@@ -1404,6 +1404,21 @@ label:has(input) {
 }
 .tag[data-saved]::before {
   transform: scaleX(1);
+}
+
+/* Without checkboxes, as on GitHub Pages, the names begin at the edge */
+.ledger--plain .ledger__label,
+.ledger--plain .ledger__note {
+  padding-left: 0;
+}
+.ledger--plain .course__name {
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+}
+.ledger--plain .course__code {
+  grid-column: 1;
+}
+.ledger--plain .tag {
+  padding-inline: 12px;
 }
 
 /* Multi-course desktop table view (two-digit stacked years) */
@@ -1466,6 +1481,13 @@ label:has(input) {
   }
   .ledger--table .tag::before {
     content: none;
+  }
+  /* A year with papers, where there is no checkbox to show it */
+  .ledger--plain.ledger--table .tag {
+    width: 0.875rem;
+    height: 0.875rem;
+    padding: 0;
+    background: var(--color-accent);
   }
   .ledger--table .tag input {
     background: var(--color-card);
@@ -1593,7 +1615,7 @@ label:has(input) {
   font-family: var(--font-label);
   color: var(--color-ink);
 }
-.card input:not([type="radio"]) {
+.card input {
   display: block;
   width: 100%;
   min-height: 2.75rem;
@@ -1605,7 +1627,7 @@ label:has(input) {
   color: var(--color-ink);
   font: 400 var(--text-md)/1.5 var(--font-input);
 }
-.card input:not([type="radio"]):focus {
+.card input:focus {
   border-color: var(--color-go);
 }
 .card__note {
@@ -1642,60 +1664,18 @@ label:has(input) {
   color: var(--color-ink);
   font-variant-numeric: lining-nums;
 }
-.choice {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.choice label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 2.25rem;
-  cursor: pointer;
-}
-.choice input {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--color-go);
-}
-.choice .icon {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-}
-.deploy {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid var(--color-go-text);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-go-text);
-  font: 500 0.875rem/1 var(--font-label);
-  text-decoration: none;
-  transition:
-    color var(--dur-micro) var(--ease-out),
-    background-color var(--dur-micro) var(--ease-out),
-    border-color var(--dur-micro) var(--ease-out);
-}
-@media (hover: hover) {
-  .deploy:hover {
-    border-color: var(--color-go-hover);
-    background: var(--color-go-hover);
-    color: var(--color-go-ink);
-  }
-}
-.deploy:active {
-  border-color: var(--color-go-hover);
-  background: var(--color-go-hover);
-  color: var(--color-go-ink);
+.steps code {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-card-edge);
+  border-radius: 8px;
+  background: var(--color-field-bg);
+  color: var(--color-ink);
+  font: 400 0.8125rem/1.5 var(--font-code);
+  overflow-wrap: anywhere;
 }
 .card__end {
   display: flex;
@@ -1824,12 +1804,8 @@ label:has(input) {
     inset: 8px;
     border-radius: 12px;
   }
-  .choice label {
-    min-height: 44px;
-  }
   .card .go,
-  .card .quiet,
-  .deploy {
+  .card .quiet {
     min-height: 44px;
   }
 
@@ -1916,6 +1892,9 @@ label:has(input) {
     column-gap: 10px;
     align-items: start;
     min-height: auto;
+  }
+  .ledger--plain .course__name {
+    grid-template-columns: auto minmax(0, 1fr);
   }
   .course__name input[type="checkbox"] {
     margin-top: 2px;

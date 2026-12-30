@@ -1,8 +1,8 @@
 /**
  * The page. It finds the courses that a code, a name or a JUPAS code stands for, and shows
- * a row for each, with a tag for each academic year it has papers in. The years that are
- * ticked are downloaded through library.js and saved, as a ZIP when there are several
- * papers. The courses come from catalogue.js and programmes.js.
+ * a row for each, with a tag for each academic year it has papers in. The courses come from
+ * catalogue.js and programmes.js. It asks the library for nothing: signing in and
+ * downloading are in the folder local, which only local.mjs adds to the page.
  */
 
 "use strict";
@@ -20,23 +20,16 @@ const MAX_LABELLED_YEARS = 5;
 // or B4412F. One letter alone would match too many.
 const CODE_PATTERN = /^[A-Z][A-Z0-9]+$/;
 const JUPAS_CODE_PATTERN = /^JS\d{4}$/;
-// Lists read at the same time: quick, and still easy on the library.
-const PARALLEL_LISTS = 4;
-// The most years in one download. The library's rules are against excessive and systematic
-// downloading, and all the papers are in the browser's memory until they are saved.
-const MAX_YEARS = 300;
-// How long a saved file's address stays: the browser may still be reading it.
-const SAVE_MS = 60_000;
-// Cloudflare's page that copies a relay from a repository, whose address follows.
-const DEPLOY_URL = "https://deploy.workers.cloudflare.com/?url=";
-// Where the browser keeps which years have been saved.
-const SAVED_KEY = "savedYears";
+// Where an earlier version of the page kept the sign-in to a relay.
+const OLD_ACCESS_KEY = "libraryAccess";
 
 const element = {};
 for (const eachElement of document.querySelectorAll("[id]")) {
   element[eachElement.id] = eachElement;
 }
 
+// Whether local.mjs serves the page: only then it has the bar to download with.
+const isLocal = element.bar !== undefined;
 // Phones and tablets, where the keyboard takes half of the screen.
 const hasNoHover = matchMedia("(hover: none)");
 // Every course in the library -> its lists, newest first, each { year, department }.
@@ -48,18 +41,8 @@ const titles = new Map();
 for (const { code, title } of codes) {
   titles.set(code, title);
 }
-// The years saved before, each named as nameList does.
-const saved = new Set(readStored(SAVED_KEY));
-// The years ticked, named the same way. They stay through other searches.
-const picked = new Set();
-// The tags drawn: { tag, name }.
-let tags = [];
-// The download that is running, { isStopped }; null when none is.
-let download = null;
 // The years along the top of the table, newest first; empty when each tag says its own.
 let columns = [];
-// Every checkbox drawn, with the years it stands for: { tick, names }.
-let ticks = [];
 // What the text being typed can stand for, and which of it Enter searches for; -1 for none.
 let suggestions = [];
 let activeIndex = -1;
@@ -722,22 +705,22 @@ function runSearch() {
 }
 
 /**
- * Show the courses that got papers when the library was last seen to have new ones, and
- * tick the years that are new and not saved yet.
+ * Show the courses that got papers when the library was last seen to have new ones. Where
+ * they can be downloaded, the years that are new and not saved yet are ticked.
  */
 function showNew() {
   const { on, names } = CATALOGUE.added;
   const courses = new Set();
   for (const eachName of names) {
     courses.add(eachName.split(" ")[0]);
-    if (!saved.has(eachName)) {
-      picked.add(eachName);
-    }
+  }
+  if (isLocal) {
+    pickNew(names);
   }
   drawFound([], new Set([...courses].sort()));
   element["results-text"].textContent =
     `New on ${writeDate(on)}: ${countNoun(names.length, "year")} of` +
-    ` ${countNoun(courses.size, "course")}. Press Download to get them.`;
+    ` ${countNoun(courses.size, "course")}. ${describeDownload()}`;
   element.found.hidden = false;
 }
 
@@ -788,7 +771,7 @@ function findCourses(code) {
  *         - courses (Set<string>): The courses that the other codes stand for.
  *         - missing (string[]): The codes that stand for none.
  * Returns:
- *     string: e.g. "3 courses with papers. Tick the years you want, then press Download."
+ *     string: e.g. "3 courses with papers.", then what describeDownload says.
  */
 function describeFound(programmes, courses, missing) {
   const texts = [];
@@ -802,10 +785,24 @@ function describeFound(programmes, courses, missing) {
     );
   }
   if (programmes.length > 0 || courses.size > 0) {
-    texts.push("Tick the years you want, then press Download.");
+    texts.push(describeDownload());
   }
 
   return texts.join(" ");
+}
+
+/**
+ * Say how to get the papers that are shown.
+ *
+ * Returns:
+ *     string: What to press here, or that it takes the user's own computer.
+ */
+function describeDownload() {
+  if (isLocal) {
+    return "Tick the years you want, then press Download.";
+  }
+
+  return "To download them, run this page on your own computer: see Download, at the top.";
 }
 
 /**
@@ -817,9 +814,11 @@ function describeFound(programmes, courses, missing) {
  *         - courses (Set<string>): The courses with papers searched for one by one.
  */
 function drawFound(programmes, courses) {
-  ticks = [];
-  tags = [];
+  if (isLocal) {
+    forgetTicks();
+  }
   columns = listColumns(programmes, courses);
+  element["ledger-rows"].classList.toggle("ledger--plain", !isLocal);
   element["ledger-rows"].classList.toggle("ledger--table", columns.length > 0);
   element["ledger-rows"].style.setProperty("--columns", columns.length);
   const rows = document.createDocumentFragment();
@@ -836,7 +835,12 @@ function drawFound(programmes, courses) {
   if (programmes.length > 0 && others.size > 0) {
     drawGroup("Other courses", others, rows);
   } else if (others.size > 1) {
-    drawGroup("All years", others, rows);
+    let heading = "Courses";
+    if (isLocal) {
+      // Its checkbox ticks all of them.
+      heading = "All years";
+    }
+    drawGroup(heading, others, rows);
   } else {
     // One course needs no heading: its own checkbox stands for all of it.
     for (const [course, title] of others) {
@@ -845,7 +849,9 @@ function drawFound(programmes, courses) {
   }
   element["ledger-rows"].replaceChildren(rows);
   dealRows(element["ledger-rows"]);
-  showPicked();
+  if (isLocal) {
+    showPicked();
+  }
 
   const more = element["ledger-more"];
   more.hidden = others.size <= MAX_ROWS;
@@ -893,8 +899,8 @@ function listColumns(programmes, courses) {
  * Make the row with the years along the top of the table.
  *
  * Returns:
- *     HTMLElement: The row, not on the page yet. Every checkbox under it says its own year
- *     to a screen reader, so it is hidden from one.
+ *     HTMLElement: The row, not on the page yet. Every tag under it says its own year to a
+ *     screen reader, so it is hidden from one.
  */
 function drawColumns() {
   const row = createNode("li", "course ledger__years");
@@ -990,7 +996,7 @@ function drawGroup(text, courses, rows) {
 }
 
 /**
- * Make a heading, with a checkbox for all the years under it when there are any.
+ * Make a heading, with a checkbox for all the years under it where they can be downloaded.
  *
  * Parameters:
  *     Mandatory:
@@ -1002,7 +1008,7 @@ function drawGroup(text, courses, rows) {
  */
 function drawHeading(className, text, names) {
   const label = createNode("label", "ledger__label");
-  if (names.length > 0) {
+  if (isLocal && names.length > 0) {
     label.append(createTick("", names));
   }
   label.append(text);
@@ -1015,8 +1021,8 @@ function drawHeading(className, text, names) {
 }
 
 /**
- * Make the row of a course: its checkbox, code and name, then a tag for each year, or that
- * it has no papers.
+ * Make the row of a course: its code and name, with a checkbox where it can be downloaded,
+ * then a tag for each year, or that it has no papers.
  *
  * Parameters:
  *     Mandatory:
@@ -1034,7 +1040,9 @@ function drawCourse(course, title) {
     return row;
   }
 
-  label.prepend(createTick("", nameLists(course)));
+  if (isLocal) {
+    label.prepend(createTick("", nameLists(course)));
+  }
   const years = createNode("div", "tags");
   for (const eachList of papers.get(course)) {
     years.append(drawTag(course, eachList));
@@ -1045,7 +1053,7 @@ function drawCourse(course, title) {
 }
 
 /**
- * Make a tag: a checkbox and its year, inked over once its papers have been saved.
+ * Make a tag: a year with papers, and a checkbox where they can be downloaded.
  *
  * Parameters:
  *     Mandatory:
@@ -1055,31 +1063,18 @@ function drawCourse(course, title) {
  *     HTMLElement: The tag, not on the page yet.
  */
 function drawTag(course, list) {
-  const name = nameList(course, list);
-  const tag = createNode("label", "tag");
-  tag.append(
-    createTick(`${course} ${list.year}`, [name]),
-    createNode("span", "tag__year", list.year),
-  );
+  let tagName = "span";
+  if (isLocal) {
+    tagName = "label";
+  }
+  const tag = createNode(tagName, "tag");
+  tag.append(createNode("span", "tag__year", list.year));
   tag.style.setProperty("--column", columns.indexOf(list.year) + 1);
-  tags.push({ tag, name });
-  if (saved.has(name)) {
-    showSaved(tag);
+  if (isLocal) {
+    addTick(tag, `${course} ${list.year}`, nameList(course, list));
   }
 
   return tag;
-}
-
-/**
- * Ink a tag over.
- *
- * Parameters:
- *     Mandatory:
- *         - tag (HTMLElement): From drawTag.
- */
-function showSaved(tag) {
-  tag.dataset.saved = "true";
-  tag.title = "Downloaded";
 }
 
 /**
@@ -1114,478 +1109,6 @@ function nameLists(course) {
   return names;
 }
 
-/**
- * Make a checkbox that picks years.
- *
- * Parameters:
- *     Mandatory:
- *         - label (string): What it is called; "" when text next to it says so.
- *         - names (string[]): The years it stands for: one, a course's or all.
- * Returns:
- *     HTMLInputElement: The checkbox; showPicked ticks it when its years are picked.
- */
-function createTick(label, names) {
-  const tick = document.createElement("input");
-  tick.type = "checkbox";
-  if (label !== "") {
-    tick.ariaLabel = label;
-  }
-  tick.addEventListener("change", () => {
-    for (const eachName of names) {
-      if (tick.checked) {
-        picked.add(eachName);
-      } else {
-        picked.delete(eachName);
-      }
-    }
-    showPicked();
-  });
-  ticks.push({ tick, names });
-
-  return tick;
-}
-
-/**
- * Show what is picked: every checkbox follows its years, a dash for some of them, and the
- * bar counts them.
- */
-function showPicked() {
-  for (const { tick, names } of ticks) {
-    let pickedCount = 0;
-    for (const eachName of names) {
-      pickedCount += Number(picked.has(eachName));
-    }
-    tick.checked = pickedCount === names.length;
-    tick.indeterminate = pickedCount > 0 && pickedCount < names.length;
-  }
-
-  if (download !== null) {
-    // The bar shows how it goes.
-    return;
-  }
-  const courses = new Set();
-  for (const eachName of picked) {
-    courses.add(eachName.split(" ")[0]);
-  }
-  showBar(`${countNoun(picked.size, "year")} of ${countNoun(courses.size, "course")}.`, []);
-  element.bar.hidden = picked.size === 0;
-}
-
-/**
- * Show the bar under the list.
- *
- * Parameters:
- *     Mandatory:
- *         - text (string): e.g. "9 years of 1 course.".
- *         - problems (string[]): What could not be saved, a line each.
- */
-function showBar(text, problems) {
-  element.bar.hidden = false;
-  rollText(element["bar-text"], text);
-  element.problems.textContent = problems.join("\n");
-  element["untick-button"].hidden = download !== null;
-  let label = "Download";
-  if (download !== null) {
-    label = "Stop";
-  }
-  swapLabel(element["download-button"], label);
-}
-
-/**
- * Sort the picked years by the list they are in.
- *
- * Returns:
- *     Map<string, Set<string>>: e.g. "2024-2025/MA" -> {"MA1200", "MA1201"}.
- */
-function groupPicked() {
-  const coursesByList = new Map();
-  for (const eachName of picked) {
-    const [course, year, department] = eachName.split(" ");
-    const list = `${year}/${department}`;
-    const courses = coursesByList.get(list) ?? new Set();
-    coursesByList.set(list, courses.add(course));
-  }
-
-  return coursesByList;
-}
-
-/**
- * Download the picked years and save them, or stop the download that is running.
- */
-async function runDownload() {
-  if (download !== null) {
-    download.isStopped = true;
-    download = null;
-    showPicked();
-    return;
-  }
-  if (picked.size > MAX_YEARS) {
-    showBar(`Tick ${MAX_YEARS} years or fewer at a time.`, []);
-    return;
-  }
-  if (!hasAccess()) {
-    askSignIn();
-    return;
-  }
-
-  const run = { isStopped: false };
-  download = run;
-  const waiting = groupPicked().entries();
-  const yearCount = picked.size;
-  const names = [];
-  const files = [];
-  const problems = [];
-  let doneCount = 0;
-  let signInError = null;
-  showBar(`0 of ${countNoun(yearCount, "year")}`, []);
-
-  /**
-   * Take lists that wait to be read, one after another, until none is left.
-   */
-  async function readLists() {
-    for (const [list, courses] of waiting) {
-      try {
-        const found = await fetchPapers(list, courses);
-        const [year, department] = list.split("/");
-        for (const eachFile of found.files) {
-          names.push(nameList(eachFile.course, { year, department }));
-        }
-        files.push(...found.files);
-        problems.push(...found.problems);
-      } catch (error) {
-        if (error instanceof SignInError) {
-          signInError = error;
-          run.isStopped = true;
-          return;
-        }
-        problems.push(`${list}: ${error.message}`);
-      }
-      if (run.isStopped) {
-        return;
-      }
-      doneCount += courses.size;
-      showBar(`${doneCount} of ${countNoun(yearCount, "year")}`, problems);
-    }
-  }
-
-  const readers = [];
-  for (let number = 0; number < PARALLEL_LISTS; number += 1) {
-    readers.push(readLists());
-  }
-  await Promise.all(readers);
-  if (download !== run) {
-    // Stopped by the user, who may have started another since.
-    return;
-  }
-
-  download = null;
-  if (files.length > 0) {
-    saveFiles(files);
-    markSaved(names);
-  }
-  showPicked();
-  showBar(`Saved ${countNoun(files.length, "paper")}`, problems.sort());
-  if (signInError !== null) {
-    showSignInError(signInError);
-    askSignIn();
-  }
-}
-
-/**
- * Save papers to the user's downloads: one as it is, several in a ZIP.
- *
- * Parameters:
- *     Mandatory:
- *         - files (object[]): At least one, as fetchPapers gives them.
- */
-function saveFiles(files) {
-  const link = document.createElement("a");
-  let blob;
-  if (files.length === 1) {
-    blob = new Blob([files[0].bytes], { type: "application/pdf" });
-    link.download = `${files[0].name}.pdf`;
-  } else {
-    files.sort((first, second) => first.name.localeCompare(second.name));
-    const entries = [];
-    for (const { course, name, bytes } of files) {
-      // A folder for each course.
-      entries.push({ name: `${course}/${name}.pdf`, bytes });
-    }
-    blob = createZIP(entries);
-    link.download = "CityU Past Papers.zip";
-  }
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), SAVE_MS);
-}
-
-/**
- * Remember which years have been saved, ink their tags over and untick them, so what is
- * left ticked is what a next download still has to get.
- *
- * Parameters:
- *     Mandatory:
- *         - names (string[]): As nameList names them.
- */
-function markSaved(names) {
-  for (const eachName of names) {
-    saved.add(eachName);
-    picked.delete(eachName);
-  }
-  store(SAVED_KEY, [...saved]);
-  for (const { tag, name } of tags) {
-    if (saved.has(name)) {
-      showSaved(tag);
-    }
-  }
-}
-
-/**
- * Open the sign-in form at the first field the user has to fill in.
- */
-function askSignIn() {
-  element["access-title"].textContent = "Sign in";
-  element.access.open = true;
-  focusField();
-}
-
-/**
- * Go to the first field or button that the sign-in form shows.
- */
-function focusField() {
-  if (SETTINGS.isLocal && SETTINGS.hasLocalBrowser !== false) {
-    element["city-button"].focus();
-    return;
-  }
-  let field = element.password;
-  if (element["relay-part"].hidden) {
-    field = element.cookie;
-  } else if (access === null && element["own-relay"].checked) {
-    field = element.relay;
-  }
-  field.focus();
-  field.select();
-}
-
-/**
- * Say why the user is not let in, and ask for the password again when it is that.
- *
- * Parameters:
- *     Mandatory:
- *         - error (Error): From fetchFile.
- */
-function showSignInError(error) {
-  element["access-text"].textContent = error.message;
-  if (error instanceof PasswordError) {
-    showStep(true);
-  }
-}
-
-/**
- * Show one step of the sign-in: the relay with its password, then the library's cookie.
- *
- * Parameters:
- *     Mandatory:
- *         - isRelay (boolean): Whether it is the step for the relay.
- */
-function showStep(isRelay) {
-  element["relay-part"].hidden = !isRelay;
-  element["cookie-part"].hidden = isRelay;
-  // A field that is hidden must not be asked for.
-  element.password.disabled = !isRelay;
-  element.cookie.disabled = isRelay;
-  element["access-button"].textContent = "Sign in";
-  if (isRelay) {
-    element["access-button"].textContent = "Next";
-  }
-  showRelayChoice();
-}
-
-/**
- * Try what is typed in the step that shows, and keep it when it works.
- *
- * Parameters:
- *     Mandatory:
- *         - event (SubmitEvent): From the sign-in form.
- */
-async function signIn(event) {
-  event.preventDefault();
-  const before = access;
-  element["access-text"].textContent = "Checking…";
-  element["access-button"].disabled = true;
-  let isIn = true;
-  try {
-    if (element["relay-part"].hidden) {
-      access = { ...access, cookie: readCookie() };
-      await fetchFile(TEST_PATH);
-    } else {
-      access = readRelay();
-      isIn = await checkRelay();
-    }
-    store(ACCESS_KEY, access);
-    showAccess();
-    element.access.open = !isIn;
-  } catch (error) {
-    access = before;
-    showSignInError(error);
-  }
-  element["access-button"].disabled = false;
-  if (element.access.open) {
-    focusField();
-  }
-}
-
-/**
- * Sign in with a CityU account, which only local.mjs can: it opens CityU's own page in a
- * new window, and answers once the user is in.
- */
-async function signInAtCityU() {
-  element["access-text"].textContent = "Sign in in the new window…";
-  element["city-button"].disabled = true;
-  try {
-    const response = await fetch("sign-in", { method: "POST" });
-    const { cookie, error } = await response.json();
-    if (error !== undefined) {
-      throw new Error(error);
-    }
-    access = { ...access, cookie };
-    store(ACCESS_KEY, access);
-    showAccess();
-    element.access.open = false;
-  } catch (error) {
-    element["access-text"].textContent = error.message;
-  }
-  element["city-button"].disabled = false;
-}
-
-/**
- * On the user's own computer there is no relay to choose: only the cookie is asked for.
- */
-function useLocalRelay() {
-  if (!SETTINGS.isLocal) {
-    return;
-  }
-
-  access ??= { relay: "", password: "", cookie: "" };
-  const canUseBrowser = SETTINGS.hasLocalBrowser !== false;
-  element["city-part"].hidden = !canUseBrowser;
-  if (canUseBrowser) {
-    element["privacy-text"].textContent =
-      "You sign in on CityU's own page. The cookie stays on this computer.";
-  } else {
-    element["privacy-text"].textContent =
-      "Your cookie goes through the computer running this server on your local network.";
-  }
-}
-
-/**
- * Read the relay and password that are typed.
- *
- * Returns:
- *     object: As access in library.js, with the cookie from before if there was one.
- */
-function readRelay() {
-  let relay = "";
-  if (!element["shared-relay"].checked) {
-    relay = element.relay.value.trim();
-  }
-
-  return { relay, password: element.password.value, cookie: access?.cookie ?? "" };
-}
-
-/**
- * Read the library's cookie that is typed.
- *
- * Returns:
- *     string: The value of ezproxy, also from a whole Cookie header.
- */
-function readCookie() {
-  const typed = element.cookie.value.trim();
-  const match = /ezproxy[ln]?=([^\s;]+)/.exec(typed);
-
-  return match?.[1] ?? typed;
-}
-
-/**
- * Show in the form whether the user is signed in, and with what. Once the relay is known,
- * only the cookie is asked for, as only that ends.
- */
-function showAccess() {
-  element["access-title"].textContent = "Sign in";
-  element["access-text"].textContent = "";
-  element["sign-out-button"].hidden = access === null || (SETTINGS.isLocal && !hasAccess());
-  if (hasAccess()) {
-    element["access-title"].textContent = "Signed in";
-  }
-  if (access !== null) {
-    element.relay.value = access.relay;
-    element["shared-relay"].checked = access.relay === "";
-    element["own-relay"].checked = access.relay !== "";
-    element.password.value = access.password;
-    element.cookie.value = access.cookie;
-  }
-  showStep(access === null);
-}
-
-/**
- * Show the part of the form for the kind of relay that is chosen.
- */
-function showRelayChoice() {
-  const isShared = element["shared-relay"].checked;
-  element["shared-part"].hidden = !isShared;
-  element["own-part"].hidden = isShared;
-  element.relay.disabled = isShared || element["relay-part"].hidden;
-}
-
-/**
- * Offer the relays that this site has: the one in settings.js, and a button that copies it
- * from the site's repository to the user's own Cloudflare account.
- */
-function offerRelays() {
-  const hasShared = SETTINGS.sharedRelay !== "";
-  element["relay-choice"].hidden = !hasShared;
-  element["shared-relay"].checked = hasShared;
-  element["own-relay"].checked = !hasShared;
-  showRelayChoice();
-
-  let { repository } = SETTINGS;
-  const [, name] = /^([\w-]+)\.github\.io$/.exec(location.hostname) ?? [];
-  if (repository === "" && name !== undefined) {
-    // GitHub Pages: https://name.github.io/past-papers/
-    repository = `https://github.com/${name}/${location.pathname.split("/")[1]}`;
-  }
-  element["deploy-link"].hidden = repository === "";
-  element["deploy-link"].href = `${DEPLOY_URL}${repository}/tree/main/relay`;
-}
-
-/**
- * Check on opening the page that the way in still works.
- */
-async function checkAccess() {
-  showAccess();
-  if (!hasAccess()) {
-    return;
-  }
-  try {
-    await fetchFile(TEST_PATH);
-  } catch (error) {
-    element["access-title"].textContent = "Sign in again";
-    showSignInError(error);
-  }
-}
-
-/**
- * Forget the way in.
- */
-function signOut() {
-  access = null;
-  store(ACCESS_KEY, null);
-  element["access-form"].reset();
-  useLocalRelay();
-  offerRelays();
-  showAccess();
-}
-
 element["search-form"].addEventListener("submit", submitSearch);
 element["clear-button"].addEventListener("click", clearSearch);
 element.finder.addEventListener("mousedown", (event) => {
@@ -1605,12 +1128,6 @@ element.courses.addEventListener("input", () => {
 });
 element.courses.addEventListener("keydown", useMenuKey);
 element.courses.addEventListener("blur", hideMenu);
-element["untick-button"].addEventListener("click", () => {
-  picked.clear();
-  showPicked();
-});
-element["download-button"].addEventListener("click", runDownload);
-element["access-form"].addEventListener("submit", signIn);
 addEventListener("pointerdown", (event) => {
   if (!element.access.contains(event.target)) {
     element.access.open = false;
@@ -1622,29 +1139,25 @@ element.access.addEventListener("keydown", (event) => {
     element["access-title"].focus();
   }
 });
-element["sign-out-button"].addEventListener("click", signOut);
-element["relay-choice"].addEventListener("change", showRelayChoice);
-addEventListener("beforeunload", (event) => {
-  // Leaving the page loses what has been fetched, so the browser asks first.
-  if (download !== null) {
-    event.preventDefault();
-  }
-});
 
-element["city-button"].addEventListener("click", signInAtCityU);
-useLocalRelay();
-offerRelays();
-checkAccess();
+try {
+  localStorage.removeItem(OLD_ACCESS_KEY);
+} catch {
+  // The browser keeps nothing for sites, so there is nothing to forget.
+}
 element.updated.textContent = `Library catalogue of ${writeDate(CATALOGUE.updated)}`;
 if (CATALOGUE.added.names.length > 0) {
   element["new-button"].textContent = `New papers, ${writeDate(CATALOGUE.added.on)}`;
   element["new-button"].hidden = false;
   element["new-button"].addEventListener("click", showNew);
 }
-const address = new URLSearchParams(location.search);
-if (address.get("courses")) {
-  element.courses.value = address.get("courses");
-  runSearch();
-} else if (address.get("new") === "1" && CATALOGUE.added.names.length > 0) {
-  showNew();
-}
+addEventListener("DOMContentLoaded", () => {
+  // The scripts that local.mjs adds after this one have run by now.
+  const address = new URLSearchParams(location.search);
+  if (address.get("courses")) {
+    element.courses.value = address.get("courses");
+    runSearch();
+  } else if (address.get("new") === "1" && CATALOGUE.added.names.length > 0) {
+    showNew();
+  }
+});

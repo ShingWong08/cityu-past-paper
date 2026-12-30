@@ -1,7 +1,0 @@
-{
-  "name": "past-papers-relay",
-  "main": "worker.js",
-  "compatibility_date": "2026-12-01",
-  // No logs, as a request has the user's library cookie in it.
-  "observability": { "enabled": false },
-}

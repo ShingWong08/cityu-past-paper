@@ -1,7 +1,7 @@
 /**
  * Home page for CityU Past Papers: a Liquid Glass search bar over an editorial grid.
  * Typing or picking a suggestion navigates straight to search.html?courses=..., the full
- * finder and downloader. Button motion helpers are shared from motion.js.
+ * finder. Button motion helpers are shared from motion.js.
  */
 
 "use strict";

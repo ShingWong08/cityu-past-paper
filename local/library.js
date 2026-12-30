@@ -1,17 +1,16 @@
 /**
- * The library's lists and papers, through the user's own relay (worker.js), as a browser
- * lets no page read them itself. How to get in stays in this browser and goes only to the
- * relay.
+ * The library's lists and papers, through local.mjs, as a browser lets no page read them
+ * itself. The library's cookie stays in this browser and goes only to local.mjs.
  */
 
 "use strict";
 
 // A list that is there, to try a sign-in on.
 const TEST_PATH = "/exam_paper/2024-2025/MA/index.html";
-// Where the papers are; a few lists link to other sites, which the relay does not fetch.
+// Where the papers are; a few lists link to other sites, which are not fetched.
 // Through EZproxy the name has more after it.
 const LIBRARY_HOST = "lbdata.cityu.edu.hk";
-// A little more than the relay gives the library, so its own message comes first.
+// A little more than local.mjs gives the library, so its own message comes first.
 const TIMEOUT_MS = 70_000;
 // A course code among other text, e.g. in "LW4634(LLB)" or "AP4120/AP6120".
 const LISTED_COURSE_PATTERN = /\b[A-Z]+\d[A-Z0-9]*\b/g;
@@ -30,26 +29,21 @@ const MIDTERM_PATTERN = /mid-?\s?term/i;
 const ANSWER_PATTERN = /answer|solution|marking/i;
 // Characters Windows does not allow in a file name.
 const UNSAFE_NAME_PATTERN = /[\\/:*?"<>|]/g;
-// Where the browser keeps the way in.
-const ACCESS_KEY = "libraryAccess";
+// Where the browser keeps the cookie.
+const COOKIE_KEY = "libraryCookie";
 
-/** The library or the relay does not let the user in; the message is for the user. */
+/** The library does not let the user in; the message is for the user. */
 class SignInError extends Error {}
 
-/** The relay does not know the password, as when its owner has changed it. */
-class PasswordError extends SignInError {}
-
-// The way in: relay, the address of the user's own, "" for the one in settings.js;
-// password, RELAY_PASSWORD in it; and cookie, the value of ezproxy, "" until it is given.
-// null when signed out; app.js sets it.
-let access = readStored(ACCESS_KEY);
+// The value of the library's ezproxy cookie; "" when signed out. download.js sets it.
+let libraryCookie = readStored(COOKIE_KEY) ?? "";
 
 /**
  * Read something the browser keeps for this site.
  *
  * Parameters:
  *     Mandatory:
- *         - key (string): e.g. ACCESS_KEY.
+ *         - key (string): e.g. COOKIE_KEY.
  * Returns:
  *     any: As store was given it; null when there is nothing, or the browser keeps nothing
  *     for sites.
@@ -67,7 +61,7 @@ function readStored(key) {
  *
  * Parameters:
  *     Mandatory:
- *         - key (string): e.g. ACCESS_KEY.
+ *         - key (string): e.g. COOKIE_KEY.
  *         - value (any): What JSON can write.
  */
 function store(key, value) {
@@ -79,67 +73,6 @@ function store(key, value) {
 }
 
 /**
- * Whether the user has given a way in, which may have ended.
- *
- * Returns:
- *     boolean: False without a cookie.
- */
-function hasAccess() {
-  return access !== null && access.cookie !== "";
-}
-
-/**
- * Ask the relay for a list or paper of the library.
- *
- * Parameters:
- *     Mandatory:
- *         - path (string): e.g. TEST_PATH.
- * Returns:
- *     Promise<Response>: The answer, which can be any but a refused password.
- * Raises:
- *     PasswordError: The password is wrong.
- *     Error: The relay could not be reached.
- */
-async function askRelay(path) {
-  let response;
-  try {
-    response = await fetch(new URL(path, access.relay || SETTINGS.sharedRelay), {
-      headers: {
-        Authorization: `Bearer ${access.password}`,
-        "X-Library-Cookie": access.cookie,
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (error) {
-    throw new Error("The relay did not answer.", { cause: error });
-  }
-  if (response.status === 403) {
-    throw new PasswordError(await response.text());
-  }
-
-  return response;
-}
-
-/**
- * Check the relay's password, and the cookie if there is one.
- *
- * Returns:
- *     Promise<boolean>: Whether the library lets the user in with the cookie.
- * Raises:
- *     PasswordError: The password is wrong.
- *     Error: The relay could not be reached, or is not set up.
- */
-async function checkRelay() {
-  const response = await askRelay(TEST_PATH);
-  // 400: the password is right and there is no cookie. 401: the cookie has ended.
-  if (!response.ok && response.status !== 400 && response.status !== 401) {
-    throw new Error(await response.text());
-  }
-
-  return response.ok;
-}
-
-/**
  * Fetch a list or paper of the library.
  *
  * Parameters:
@@ -148,11 +81,19 @@ async function checkRelay() {
  * Returns:
  *     Promise<Uint8Array>: The list or paper.
  * Raises:
- *     SignInError: The cookie has ended; PasswordError, when the password is wrong.
- *     Error: The relay could not be reached, or the library failed.
+ *     SignInError: The cookie has ended.
+ *     Error: local.mjs does not run any more, or the library failed.
  */
 async function fetchFile(path) {
-  const response = await askRelay(path);
+  let response;
+  try {
+    response = await fetch(path, {
+      headers: { "X-Library-Cookie": libraryCookie },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new Error("Past Papers does not answer. Is it still running?", { cause: error });
+  }
   if (response.status === 401) {
     throw new SignInError(await response.text());
   }

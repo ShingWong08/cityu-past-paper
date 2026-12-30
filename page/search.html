@@ -6,7 +6,7 @@
     <title>CityU Past Papers</title>
     <meta
       name="description"
-      content="Find the years a CityU course has past exam papers for, by course or JUPAS code, and download them."
+      content="Find the years a CityU course has past exam papers for, by course or JUPAS code."
     />
     <link rel="icon" href="data:," />
     <meta name="theme-color" content="#faf9f5" />
@@ -43,11 +43,9 @@
     <script src="theme.js" defer></script>
     <script src="catalogue.js" defer></script>
     <script src="programmes.js" defer></script>
-    <script src="zip.js" defer></script>
-    <script src="settings.js" defer></script>
-    <script src="library.js" defer></script>
     <script src="motion.js" defer></script>
     <script src="app.js" defer></script>
+    <!-- local: scripts -->
   </head>
   <body>
     <a class="skip" href="#courses">Skip to search</a>
@@ -61,106 +59,56 @@
           <button class="quiet" id="new-button" type="button" hidden></button>
           <span id="updated"></span>
           <div class="mast__actions">
+            <!-- local: sign-in -->
             <details class="access" id="access">
-              <summary id="access-title">Sign in</summary>
+              <summary id="access-title">Download</summary>
               <div class="access__panel">
                 <div class="card">
-                  <form class="card__part" id="access-form">
-                    <h2 class="card__title">Signing in</h2>
-                    <div class="card__part" id="relay-part">
-                      <fieldset class="choice" id="relay-choice">
-                        <legend class="visually-hidden">Which relay to use</legend>
-                        <label
-                          ><input type="radio" name="relay-kind" id="shared-relay" />
-                          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
-                          </svg>
-                          Shared relay, needs its password</label
-                        >
-                        <label
-                          ><input type="radio" name="relay-kind" id="own-relay" /> My own
-                          relay</label
-                        >
-                      </fieldset>
-                      <p class="card__note" id="shared-part">
-                        Your cookie goes through the Cloudflare account of this site's owner.
-                        Use it only if you trust them.
-                      </p>
-                      <div class="card__part" id="own-part">
-                        <p class="card__note">
-                          Free, with a Cloudflare and a GitHub account. Choose a password when
-                          it asks, then paste the relay's address here.
-                        </p>
-                        <a class="deploy" id="deploy-link" target="_blank" rel="noreferrer"
-                          >Deploy to Cloudflare</a
-                        >
-                        <label
-                          >Relay address
-                          <input
-                            id="relay"
-                            type="url"
-                            required
-                            autocomplete="off"
-                            placeholder="https://past-papers-relay.name.workers.dev"
-                        /></label>
-                      </div>
-                      <label
-                        >Relay password
-                        <input id="password" type="password" required autocomplete="off"
-                      /></label>
-                    </div>
-                    <div class="card__part" id="cookie-part" hidden>
-                      <div class="card__part" id="city-part" hidden>
-                        <button class="go" id="city-button" type="button">
-                          Sign in at CityU
-                        </button>
-                        <p class="card__note">
-                          Opens CityU's own page in a new window. Or paste the cookie:
-                        </p>
-                      </div>
-                      <label
-                        >Library cookie
-                        <input
-                          id="cookie"
-                          type="password"
-                          required
-                          autocomplete="off"
-                          aria-describedby="cookie-help"
-                      /></label>
-                      <p class="card__note" id="cookie-help">
-                        <a
-                          href="https://ezproxy.cityu.edu.hk/login?url=http://lbdata.cityu.edu.hk/exam_paper/2024-2025/MA/index.html"
-                          target="_blank"
-                          rel="noreferrer"
-                          >Sign in at the library</a
-                        >. On its page, press F12, open Application, then Cookies, and copy the
-                        value of <b>ezproxy</b>.
-                      </p>
-                    </div>
-                    <div class="card__end">
-                      <button class="go" id="access-button">Sign in</button>
-                      <button class="quiet" id="sign-out-button" type="button" hidden>
-                        Sign out
-                      </button>
-                      <p id="access-text" role="status"></p>
-                    </div>
-                  </form>
                   <section class="card__part">
                     <h2 class="card__title">Downloading papers</h2>
+                    <p>This site only searches. To download, run it on your own computer:</p>
                     <ol class="steps">
-                      <li>Sign in once. When the cookie ends, paste a new one.</li>
-                      <li>Tick the years you want.</li>
-                      <li>Press Download. One paper is saved as a PDF, several as a ZIP.</li>
+                      <li>
+                        Install <a href="https://deno.com" target="_blank" rel="noreferrer">Deno</a>
+                        and <a href="https://git-scm.com" target="_blank" rel="noreferrer">Git</a>.
+                      </li>
+                      <li>
+                        Get the project:
+                        <code>git clone https://github.com/<wbr />ShingWong08/<wbr />cityu-past-paper.git</code>
+                      </li>
+                      <li>
+                        Start it: <code>cd cityu-past-paper</code> <code>deno task start</code>
+                      </li>
                     </ol>
-                    <p>The years you have downloaded turn dark blue.</p>
-                    <p class="card__note" id="privacy-text">
-                      What you sign in with stays in this browser, and goes only to the relay
-                      you choose.
+                    <p>The same page opens there, and you sign in on CityU's own page.</p>
+                  </section>
+                  <section class="card__part">
+                    <h2 class="card__title">Before you download</h2>
+                    <p>
+                      The library forbids systematic or excessive downloading, by hand or by
+                      program, and can suspend your access. Take only what you need.
+                    </p>
+                    <p class="card__note">
+                      <a
+                        href="https://www.cityu.edu.hk/lib/eres/eres_use_restriction.htm"
+                        target="_blank"
+                        rel="noreferrer"
+                        >The library's conditions of use</a
+                      >
+                    </p>
+                    <p class="card__note">
+                      <a
+                        href="https://github.com/ShingWong08/cityu-past-paper#run-it-on-your-own-computer"
+                        target="_blank"
+                        rel="noreferrer"
+                        >All the steps, for Windows, macOS and Linux</a
+                      >
                     </p>
                   </section>
                 </div>
               </div>
             </details>
+            <!-- /local: sign-in -->
             <button
               class="theme-toggle"
               id="theme-toggle"
@@ -286,12 +234,7 @@
             <ul class="ledger" id="ledger-rows"></ul>
             <p class="help" id="ledger-more" hidden></p>
           </div>
-          <div class="bar" id="bar" hidden>
-            <p class="bar__text" id="bar-text" role="status"></p>
-            <button class="quiet" id="untick-button" type="button">Untick all</button>
-            <button class="go" id="download-button" type="button">Download</button>
-            <p class="bar__problems" id="problems"></p>
-          </div>
+          <!-- local: bar -->
         </div>
       </section>
     </main>

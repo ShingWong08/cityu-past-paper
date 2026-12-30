@@ -1,27 +1,29 @@
 /**
- * The site on your own computer, with the relay in it, so nothing goes through Cloudflare.
- * It also signs in with a CityU account: it opens CityU's own page in a separate browser
- * window and takes the library's cookie from there; the password stays in that window.
+ * The site on your own computer, where it can also download: a browser lets no page read the
+ * library's papers itself, so this program fetches them. To sign in it opens CityU's own
+ * page in a separate browser window and takes the library's cookie from there; the password
+ * stays in that window.
  *
  * Run it with Deno (deno task start) or with Node.js 22 or newer (node local.mjs), and stop
  * it with Ctrl+C.
  */
 
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { hostname, networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import relay from "./relay/worker.js";
 
 // Accept devices on the local network.
 const HOST = "0.0.0.0";
 // Standard HTTP port so local devices can omit the port number.
 const PORT = 80;
 const LOCAL_ORIGIN = "http://127.0.0.1";
-// The files of the page, and nothing in another folder.
+// The page as GitHub Pages has it, and what only this program adds to it.
+const FOLDERS = ["page", "local"];
+const SCRIPTS = ["zip.js", "library.js", "download.js"];
+// The files in them, and nothing in another folder.
 const FILE_PATTERN = /^\/([\w-]+\.(html|css|js|jpg))$/;
 const TYPES = {
   html: "text/html; charset=utf-8",
@@ -29,13 +31,19 @@ const TYPES = {
   js: "text/javascript; charset=utf-8",
   jpg: "image/jpeg",
 };
-// The relay asks for a password; here only this program knows it.
-const RELAY_PASSWORD = randomUUID();
 // CityU's own sign-in, which then shows one of the library's lists.
 const SIGN_IN_URL =
   "https://ezproxy.cityu.edu.hk/login?url=" +
   "http://lbdata.cityu.edu.hk/exam_paper/2024-2025/MA/index.html";
+// The library through EZproxy, which redirects to its sign-in without a good cookie.
 const LIBRARY_HOST = "lbdata.cityu.edu.hk.ezproxy.cityu.edu.hk";
+const LIBRARY = `http://${LIBRARY_HOST}`;
+// The only addresses fetched: lists and papers, e.g. /exam_paper/2024-2025/MA/index.html.
+const PATH_PATTERN = /^\/exam_paper\/\d{4}-\d{4}\/\w+\/[^/]+\.(?:html|pdf)$/i;
+// One cookie value, so nothing else can be put in the header.
+const COOKIE_PATTERN = /^[^\s;,"]+$/;
+// A scanned paper can be several MB.
+const TIMEOUT_MS = 60_000;
 // Time enough to look for a phone and approve the sign-in on it.
 const SIGN_IN_MS = 10 * 60_000;
 // Browsers that can be asked for a cookie, where each system installs them.
@@ -233,19 +241,18 @@ async function answer({ method, url, headers, socket }) {
     return new Response("Not found", { status: 404 });
   }
   if (pathname.startsWith("/exam_paper/")) {
-    return await askRelay(pathname, headers["x-library-cookie"] ?? "");
+    return await fetchFromLibrary(pathname, headers["x-library-cookie"] ?? "");
   }
 
   const filePath = pathname.replace(/^\/$/, "/index.html");
   const [, name, extension] = FILE_PATTERN.exec(filePath) ?? [];
-  const path = join(import.meta.dirname, "page", name ?? "");
-  if (name === undefined || !existsSync(path)) {
+  const path = findFile(name ?? "");
+  if (path === null) {
     return new Response("Not found", { status: 404 });
   }
   let body = await readFile(path);
-  if (name === "settings.js") {
-    const hasLocalBrowser = isLoopbackAddress(clientAddress);
-    body += `\nSETTINGS.isLocal = true;\nSETTINGS.hasLocalBrowser = ${hasLocalBrowser};\nSETTINGS.sharedRelay = location.origin;\n`;
+  if (name === "search.html") {
+    body = await addDownload(body.toString());
   }
 
   return new Response(body, {
@@ -254,22 +261,92 @@ async function answer({ method, url, headers, socket }) {
 }
 
 /**
- * Fetch a list or paper as the relay on Cloudflare does.
+ * Find a file of the site.
+ *
+ * Parameters:
+ *     Mandatory:
+ *         - name (string): e.g. "app.js"; "" for none.
+ * Returns:
+ *     string | null: Its path; null when there is no such file.
+ */
+function findFile(name) {
+  for (const eachFolder of FOLDERS) {
+    const path = join(import.meta.dirname, eachFolder, name);
+    if (name !== "" && existsSync(path)) {
+      return path;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Add signing in and downloading to the finder, in the places marked for them.
+ *
+ * Parameters:
+ *     Mandatory:
+ *         - page (string): page/search.html.
+ * Returns:
+ *     Promise<string>: The page with the parts and scripts of the folder local.
+ */
+async function addDownload(page) {
+  const signInPart = await readFile(findFile("sign-in.html"), "utf8");
+  const barPart = await readFile(findFile("bar.html"), "utf8");
+  let scripts = "";
+  for (const eachScript of SCRIPTS) {
+    scripts += `<script src="${eachScript}" defer></script>`;
+  }
+
+  return page
+    .replace(/<!-- local: sign-in -->[\s\S]*<!-- \/local: sign-in -->/, () => signInPart)
+    .replace("<!-- local: bar -->", () => barPart)
+    .replace("<!-- local: scripts -->", () => scripts);
+}
+
+/**
+ * Fetch a list or paper from the library with the user's cookie.
  *
  * Parameters:
  *     Mandatory:
  *         - path (string): e.g. "/exam_paper/2024-2025/MA/index.html".
  *         - cookie (string): The value of ezproxy.
  * Returns:
- *     Promise<Response>: As relay/worker.js answers.
+ *     Promise<Response>: The list or paper; else 400 a bad request, 401 the library wants a
+ *     new sign-in, 502 the library failed, each with a message for the user.
  */
-async function askRelay(path, cookie) {
-  const headers = {
-    Authorization: `Bearer ${RELAY_PASSWORD}`,
-    "X-Library-Cookie": cookie,
-  };
+async function fetchFromLibrary(path, cookie) {
+  if (!PATH_PATTERN.test(path)) {
+    return new Response("Not a list or paper of the library.", { status: 400 });
+  }
+  if (!COOKIE_PATTERN.test(cookie)) {
+    return new Response("Not a library cookie.", { status: 400 });
+  }
 
-  return await relay.fetch(new Request(LOCAL_ORIGIN + path, { headers }), { RELAY_PASSWORD });
+  let response;
+  try {
+    response = await fetch(LIBRARY + path, {
+      headers: { Cookie: `ezproxy=${cookie}` },
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    return new Response(`The library could not be reached: ${error.message}`, { status: 502 });
+  }
+  if (response.status >= 300 && response.status < 400) {
+    return new Response("The library wants a new sign-in.", { status: 401 });
+  }
+  if (!response.ok) {
+    return new Response(`The library answered HTTP ${response.status}.`, { status: 502 });
+  }
+
+  const type = response.headers.get("Content-Type") ?? "application/octet-stream";
+  return new Response(response.body, {
+    headers: {
+      "Content-Type": type,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 /**
