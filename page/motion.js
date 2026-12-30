@@ -57,7 +57,7 @@ function growMenu(menu, before) {
 }
 
 /**
- * Bring in the rows of a list from the top, and deal the tags of each like cards.
+ * Bring in the rows of a list from the top, and deal the years of each like cards.
  *
  * Parameters:
  *     Mandatory:
@@ -67,11 +67,21 @@ function dealRows(list) {
   for (const [rowIndex, row] of [...list.children].slice(0, MOVING_ROWS).entries()) {
     const delay = rowIndex * 35;
     play(row, [{ opacity: 0, translate: "0 0.75rem" }, {}], 480, delay);
-    const tags = [...row.querySelectorAll(".tag")].slice(0, MOVING_TAGS);
-    for (const [tagIndex, tag] of tags.entries()) {
-      const tagDelay = delay + tagIndex * 24;
-      play(tag, [{ opacity: 0, translate: "-1.75rem 0" }, {}], 520, tagDelay);
-    }
+    dealTags(row.querySelectorAll(".tag:not([hidden])"), delay);
+  }
+}
+
+/**
+ * Deal years like cards, each from under the one before.
+ *
+ * Parameters:
+ *     Mandatory:
+ *         - tags (Iterable<HTMLElement>): In their order.
+ *         - delay (number): Before the first one, in milliseconds.
+ */
+function dealTags(tags, delay) {
+  for (const [index, tag] of [...tags].slice(0, MOVING_TAGS).entries()) {
+    play(tag, [{ opacity: 0, translate: "-1.25rem 0" }, {}], 420, delay + index * 24);
   }
 }
 

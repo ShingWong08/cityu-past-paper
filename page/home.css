@@ -34,7 +34,6 @@
   --surface-subtle: rgb(20 20 19 / 0.06);
   --surface-subtle-strong: rgb(20 20 19 / 0.08);
   --surface-rule: rgb(20 20 19 / 0.09);
-  --hint-rule: rgb(20 20 19 / 0.22);
   --stage-grid-line: rgb(20 20 19 / 0.09);
   --orb-lake-1: rgb(14 125 145 / 0.17);
   --orb-lake-2: rgb(14 125 145 / 0.05);
@@ -45,9 +44,6 @@
 
   --font-display: "Newsreader", Georgia, serif;
   --font-body: "Google Sans Flex", system-ui, sans-serif;
-  --font-label: "Poppins", system-ui, sans-serif;
-  --font-input: "Hanken Grotesk", system-ui, sans-serif;
-  --font-code: "Google Sans Code", ui-monospace, monospace;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-css: cubic-bezier(0.25, 0.1, 0.25, 1);
@@ -253,7 +249,6 @@
   --surface-subtle: rgb(255 255 255 / 0.08);
   --surface-subtle-strong: rgb(255 255 255 / 0.12);
   --surface-rule: rgb(255 255 255 / 0.1);
-  --hint-rule: rgb(235 230 220 / 0.26);
   --stage-grid-line: rgb(235 230 220 / 0.095);
   --orb-lake-1: rgb(28 168 192 / 0.22);
   --orb-lake-2: rgb(28 168 192 / 0.06);
@@ -334,7 +329,7 @@ input {
   border-radius: 999px;
   background: var(--color-ink);
   color: var(--color-paper);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.875rem;
   text-decoration: none;
 }
@@ -547,7 +542,7 @@ input {
 }
 .topbar__new {
   color: var(--color-go-text);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   text-decoration: underline;
   text-underline-offset: 0.22em;
 }
@@ -566,7 +561,7 @@ input {
   border: 1px solid var(--color-edge);
   border-radius: 999px;
   color: var(--color-ink);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.8125rem;
   text-decoration: none;
   white-space: nowrap;
@@ -635,6 +630,8 @@ input {
 }
 
 /* Hero */
+/* It lies over the next section, for its search results, and so carries the rivets where the
+   two meet. */
 .hero-band {
   position: relative;
   z-index: 30;
@@ -650,23 +647,15 @@ input {
   padding: 64px var(--rail-pad) 88px;
   text-align: center;
 }
-.eyebrow {
-  margin: 0;
-  font-family: var(--font-code);
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  color: var(--color-muted);
-}
 .hero__title {
   max-width: 16ch;
-  margin: 18px 0 0;
+  margin: 0;
   font: 360 clamp(2.65rem, 6.2vw, 5.2rem)/1.03 var(--font-display);
   letter-spacing: -0.02em;
   color: var(--color-ink);
   text-wrap: balance;
 }
 .hero__sub {
-  max-width: 46ch;
   margin: 20px 0 0;
   font-size: clamp(1rem, 1.4vw, 1.125rem);
   line-height: 1.55;
@@ -818,7 +807,7 @@ input {
   border-radius: 999px;
   background: var(--color-go-soft);
   color: var(--color-go-text);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
@@ -839,7 +828,7 @@ input {
   flex: 1;
   min-width: 0;
   height: 100%;
-  font: 400 1.0625rem/1.4 var(--font-input);
+  font: 400 1.0625rem/1.4 var(--font-body);
   color: var(--color-ink);
 }
 .gsearch__field input {
@@ -920,7 +909,7 @@ input {
   border-radius: 999px;
   background: var(--color-go);
   color: var(--color-go-ink);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -992,7 +981,7 @@ input {
 
 /* Expanding suggestion body */
 .gsearch__body {
-  font-family: var(--font-input);
+  font-family: var(--font-body);
 }
 .gsearch__rule {
   height: 1px;
@@ -1020,7 +1009,7 @@ input {
   border-radius: 999px;
   background: var(--surface-subtle);
   color: var(--color-ink-2);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.75rem;
   cursor: pointer;
 }
@@ -1062,7 +1051,7 @@ input {
   background: var(--color-go-soft);
 }
 .gsearch__row-code {
-  font-family: var(--font-code);
+  font-family: var(--font-body);
   font-size: 0.875rem;
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
@@ -1108,38 +1097,6 @@ input {
 }
 
 /* Quick search links under the bar */
-.hero__hints {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 16px;
-  margin-top: 22px;
-  font-size: 0.875rem;
-  color: var(--color-muted);
-}
-.hero__hints-label {
-  color: var(--color-muted);
-}
-.hero__hints a {
-  font-family: var(--font-code);
-  font-size: 0.8125rem;
-  color: var(--color-ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--hint-rule);
-  text-underline-offset: 0.2em;
-  transition:
-    color 140ms var(--ease-out),
-    text-decoration-color 140ms var(--ease-out);
-}
-.hero__hints a:last-child {
-  font-family: var(--font-body);
-  font-size: 0.875rem;
-}
-.hero__hints a:hover {
-  color: var(--color-go-text);
-  text-decoration-color: var(--color-go-text);
-}
 
 /* Framed editorial sections */
 .frame-section {
@@ -1180,12 +1137,12 @@ input {
 }
 .prog-head__title {
   max-width: none;
-  margin: 10px 0 0;
+  margin: 0;
   font-size: clamp(1.75rem, 3vw, 2.35rem);
 }
 .prog-head__all {
   color: var(--color-go-text);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.875rem;
   text-decoration: none;
   white-space: nowrap;
@@ -1211,7 +1168,7 @@ input {
   border-radius: 999px;
   background: var(--color-card);
   color: var(--color-ink-2);
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 0.8125rem;
   cursor: pointer;
   white-space: nowrap;
@@ -1307,7 +1264,7 @@ input {
   gap: 12px;
 }
 .prog-cell__code {
-  font-family: var(--font-code);
+  font-family: var(--font-body);
   font-size: 0.8125rem;
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
@@ -1317,7 +1274,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--font-code);
+  font-family: var(--font-body);
   font-size: 0.75rem;
   color: var(--color-muted);
   white-space: nowrap;
@@ -1332,6 +1289,18 @@ input {
 }
 .prog-cell__meta--empty {
   opacity: 0.45;
+}
+/* Drawn, as the typeface has no arrow. */
+.arrow {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  background: currentColor;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'><path d='M1.5 6h9M7 2.5 10.5 6 7 9.5'/></svg>")
+    center / contain no-repeat;
+}
+.prog-head__all .arrow {
+  margin-left: 0.35em;
 }
 .prog-cell__arrow {
   margin-left: 4px;
@@ -1378,7 +1347,7 @@ input {
 }
 .fact__title {
   margin: 14px 0 0;
-  font-family: var(--font-label);
+  font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 500;
   color: var(--color-ink);
@@ -1499,21 +1468,14 @@ input {
   .hero {
     min-height: auto;
     justify-content: flex-start;
-    padding: 36px var(--rail-pad) 48px;
-  }
-  .eyebrow {
-    font-size: 0.6875rem;
-    line-height: 1.45;
-    text-wrap: balance;
+    padding: 36px var(--rail-pad) 68px;
   }
   .hero__title {
-    margin-top: 14px;
     font-size: clamp(2.1rem, 9.6vw, 2.85rem);
     line-height: 1.06;
   }
   .hero__sub {
     margin-top: 14px;
-    max-width: 34ch;
     font-size: 0.9375rem;
   }
   .hero__search-wrap {
@@ -1521,7 +1483,8 @@ input {
   }
   .hero__stage {
     width: 100%;
-    height: 220px;
+    /* Ends inside the band, whose foot is 68px below the search bar. */
+    height: 180px;
     overflow: hidden;
   }
   .stage-orb--lake,
@@ -1594,25 +1557,6 @@ input {
     line-height: 1.35;
   }
 
-  .hero__hints {
-    gap: 8px;
-    margin-top: 18px;
-  }
-  .hero__hints-label {
-    flex-basis: 100%;
-    font-size: 0.75rem;
-  }
-  .hero__hints a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 0 11px;
-    border: 1px solid var(--rail);
-    border-radius: 999px;
-    background: var(--color-card);
-    text-decoration: none;
-    font-size: 0.8125rem;
-  }
 
   .prog-section {
     padding-bottom: 28px;
@@ -1639,6 +1583,8 @@ input {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     scroll-snap-type: x proximity;
+    /* The first one stops in line with the heading, not at the edge of the screen. */
+    scroll-padding-inline: var(--rail-pad);
     gap: 8px;
     margin: 16px calc(-1 * var(--rail-pad)) 0;
     padding: 4px var(--rail-pad) 6px;

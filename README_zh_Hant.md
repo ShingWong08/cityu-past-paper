@@ -12,7 +12,7 @@
    - 按 Enter 或按一下其中一行，就會搜尋。`MA12` 會找出所有以 MA12 開頭的科目，`*` 代表所有科目。
    - 按 Tab 會補上灰色的編號，然後可以繼續輸入下一個。用方向鍵可以選另一行。
    - JUPAS 編號會列出該課程四年的所有科目，有試卷的排在前面。
-2. 頁面會顯示哪些年份有試卷。在闊螢幕上，多個科目會合成一張表，把指標移到記號上就會顯示年份。
+2. 每個科目會列出最近五個有試卷的年份，按例如 **9 earlier** 就會展開其餘的。只搜尋到一個科目時，會列出全部年份。
 
 搜尋結果可以加入書籤，也可以把網址傳給別人，網址結尾會像 `?courses=MA1200,CS2115`。
 
@@ -87,7 +87,7 @@ DOWNLOADS=~/Papers deno task start
 
 ## 更新資料
 
-圖書館目錄不准其他網站的網頁讀取，所以網頁用的是一份副本，即 `page/catalogue.js`。頁面頂部會顯示副本的日期。
+圖書館目錄不准其他網站的網頁讀取，所以網頁用的是一份副本，即 `page/catalogue.js`。頁面頂部的 **Last checked** 就是副本的日期。
 
 網頁發佈之後，GitHub 會在每月 1 日、11 日和 21 日檢查目錄。圖書館有新試卷時，頁面頂部會出現 **New papers**，按一下就會列出來。在自己的電腦執行時，要先 `git pull`。檢查只讀取公開目錄，不用登入。檢查失敗時，GitHub 會電郵通知你，頁面維持不變。
 
@@ -128,7 +128,7 @@ node update.mjs
 
 這不是城大的官方網站。試卷屬於香港城市大學，只存放在圖書館網站，供該校學生和教職員使用。請只用來溫習，不要上載到任何地方。圖書館電子資源的[使用條款](https://www.cityu.edu.hk/lib/eres/eres_use_restriction.htm)禁止有系統或過量下載，不論用人手還是程式，所以只下載你需要的試卷。
 
-頁面的設計採用 [Hallmark](https://github.com/Nutlope/hallmark)（MIT 授權）的 Atelier 主題。字型全部來自 Google Fonts：標題用 Newsreader，內文用 Google Sans Flex，按鈕用 Poppins，搜尋框用 Hanken Grotesk，科目編號和學年用 Google Sans Code。
+頁面的設計採用 [Hallmark](https://github.com/Nutlope/hallmark)（MIT 授權）的 Atelier 主題。字型來自 Google Fonts：標題用 Newsreader，其他全部用 Google Sans Flex。
 
 ## 授權
 

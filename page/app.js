@@ -13,13 +13,15 @@ const MAX_ROWS = 300;
 // Suggestions drawn at most: more than anyone scrolls through, and still quick to draw at
 // every letter. The programmes, 60, all fit.
 const MAX_SUGGESTIONS = 60;
-// The most different years that are labelled one by one, as they fit beside a course in one
-// line. With more, several courses share a table with the years along its top.
-const MAX_LABELLED_YEARS = 5;
+// Years shown of each course before the earlier ones are asked for: they fit in one line, and
+// recent papers are the ones most wanted.
+const RECENT_YEARS = 5;
 // A course code or its start: a letter and at least one more character, e.g. MA1200, MA12
 // or B4412F. One letter alone would match too many.
 const CODE_PATTERN = /^[A-Z][A-Z0-9]+$/;
 const JUPAS_CODE_PATTERN = /^JS\d{4}$/;
+// Said with what was found where nothing can be downloaded.
+const DOWNLOAD_HINT = "To download them, see Download at the top of the page.";
 // Where an earlier version of the page kept the sign-in to a relay.
 const OLD_ACCESS_KEY = "libraryAccess";
 
@@ -41,8 +43,6 @@ const titles = new Map();
 for (const { code, title } of codes) {
   titles.set(code, title);
 }
-// The years along the top of the table, newest first; empty when each tag says its own.
-let columns = [];
 // What the text being typed can stand for, and which of it Enter searches for; -1 for none.
 let suggestions = [];
 let activeIndex = -1;
@@ -714,9 +714,13 @@ function showNew() {
     courses.add(eachName.split(" ")[0]);
   }
   drawFound([], new Set([...courses].sort()));
-  element["results-text"].textContent =
+  let text =
     `New on ${writeDate(on)}: ${countNoun(names.length, "year")} of` +
-    ` ${countNoun(courses.size, "course")}. ${describeDownload()}`;
+    ` ${countNoun(courses.size, "course")}.`;
+  if (!isLocal) {
+    text += ` ${DOWNLOAD_HINT}`;
+  }
+  element["results-text"].textContent = text;
   element.found.hidden = false;
 }
 
@@ -759,7 +763,7 @@ function findCourses(code) {
 }
 
 /**
- * Say what a search found and what to do with it; a programme says it in its own heading.
+ * Say what a search found; a programme says it in its own heading.
  *
  * Parameters:
  *     Mandatory:
@@ -767,7 +771,8 @@ function findCourses(code) {
  *         - courses (Set<string>): The courses that the other codes stand for.
  *         - missing (string[]): The codes that stand for none.
  * Returns:
- *     string: e.g. "3 courses with papers.", then what describeDownload says.
+ *     string: e.g. "3 courses with papers.", with DOWNLOAD_HINT where it applies; "" when
+ *     there is nothing to add.
  */
 function describeFound(programmes, courses, missing) {
   const texts = [];
@@ -780,25 +785,11 @@ function describeFound(programmes, courses, missing) {
         " just the start of it, e.g. MA12.",
     );
   }
-  if (programmes.length > 0 || courses.size > 0) {
-    texts.push(describeDownload());
+  if (!isLocal && (programmes.length > 0 || courses.size > 0)) {
+    texts.push(DOWNLOAD_HINT);
   }
 
   return texts.join(" ");
-}
-
-/**
- * Say how to get the papers that are shown.
- *
- * Returns:
- *     string: What to press here, or that it takes the user's own computer.
- */
-function describeDownload() {
-  if (isLocal) {
-    return "Click a year to open the library's list.";
-  }
-
-  return "To download them, see Download at the top of the page.";
 }
 
 /**
@@ -813,9 +804,6 @@ function drawFound(programmes, courses) {
   if (isLocal) {
     forgetTags();
   }
-  columns = listColumns(programmes, courses);
-  element["ledger-rows"].classList.toggle("ledger--table", columns.length > 0);
-  element["ledger-rows"].style.setProperty("--columns", columns.length);
   const rows = document.createDocumentFragment();
   const drawn = new Set();
   for (const eachProgramme of programmes) {
@@ -832,9 +820,9 @@ function drawFound(programmes, courses) {
   } else if (others.size > 1) {
     drawGroup("Courses", others, rows);
   } else {
-    // One course needs no heading.
+    // One course needs no heading, and has room for all its years.
     for (const [course, title] of others) {
-      rows.append(drawCourse(course, title));
+      rows.append(drawCourse(course, title, Infinity));
     }
   }
   element["ledger-rows"].replaceChildren(rows);
@@ -848,68 +836,6 @@ function drawFound(programmes, courses) {
   more.textContent =
     `These are the first ${MAX_ROWS} of` +
     ` ${countNoun(others.size, "course")}. Type more of a code to see the others.`;
-}
-
-/**
- * List the years that a table of some courses needs along its top.
- *
- * Parameters:
- *     Mandatory:
- *         - programmes (string[]): JUPAS codes.
- *         - courses (Set<string>): The courses with papers searched for one by one.
- * Returns:
- *     string[]: e.g. ["2024-2025", "2022-2023"], newest first; empty when there is nothing
- *     to compare, as with one course, or the years are few enough to label one by one.
- */
-function listColumns(programmes, courses) {
-  const shown = new Set([...courses].slice(0, MAX_ROWS));
-  for (const eachProgramme of programmes) {
-    for (const eachGroup of Object.values(PROGRAMMES[eachProgramme].groups)) {
-      for (const eachCode of Object.keys(eachGroup)) {
-        for (const eachCourse of findCourses(eachCode)) {
-          shown.add(eachCourse);
-        }
-      }
-    }
-  }
-  const years = new Set();
-  for (const eachCourse of shown) {
-    for (const { year } of papers.get(eachCourse)) {
-      years.add(year);
-    }
-  }
-  if (shown.size < 2 || years.size <= MAX_LABELLED_YEARS) {
-    return [];
-  }
-
-  return [...years].sort().reverse();
-}
-
-/**
- * Make the row with the years along the top of the table.
- *
- * Returns:
- *     HTMLElement: The row, not on the page yet. Every tag under it says its own year to a
- *     screen reader, so it is hidden from one.
- */
-function drawColumns() {
-  const row = createNode("li", "course ledger__years");
-  row.ariaHidden = "true";
-  const years = createNode("div", "tags");
-  for (const eachYear of columns) {
-    // Two digits each, one above the other, so every column keeps space around it.
-    const [first, second] = eachYear.split("-");
-    const label = createNode("span", "");
-    label.title = eachYear;
-    label.append(
-      createNode("b", "", first.slice(-2)),
-      createNode("span", "", second.slice(-2)),
-    );
-    years.append(label);
-  }
-  row.append(years);
-
-  return row;
 }
 
 /**
@@ -944,17 +870,20 @@ function drawProgramme(code, rows, drawn) {
   }
 
   const heading = drawHeading("ledger__programme", `${code} ${title}`);
+  const [startYear] = term.split("/");
   heading.append(
     createNode(
       "p",
       "ledger__note",
-      `${term} intake:` + ` ${countNoun(courseCount, "course")}, ${paperCount} with papers`,
+      `${countNoun(courseCount, "course")}, ${paperCount} of them with papers`,
+    ),
+    createNode(
+      "p",
+      "ledger__note",
+      `Curriculum year: ${startYear}-${Number(startYear) + 1}`,
     ),
   );
   rows.append(heading);
-  if (columns.length > 0 && found.size > 0) {
-    rows.append(drawColumns());
-  }
   for (const [course, courseTitle] of [...[...found].sort(), ...[...missing].sort()]) {
     rows.append(drawCourse(course, courseTitle));
   }
@@ -971,9 +900,6 @@ function drawProgramme(code, rows, drawn) {
  */
 function drawGroup(text, courses, rows) {
   rows.append(drawHeading("ledger__group", text));
-  if (columns.length > 0) {
-    rows.append(drawColumns());
-  }
   for (const [course, title] of [...courses].slice(0, MAX_ROWS)) {
     rows.append(drawCourse(course, title));
   }
@@ -997,17 +923,21 @@ function drawHeading(className, text) {
 }
 
 /**
- * Make the row of a course: its code and name, then a tag for each year, or that it has no
- * papers.
+ * Make the row of a course: its code and name, then its years, newest first, or that it has
+ * no papers.
  *
  * Parameters:
  *     Mandatory:
  *         - course (string): e.g. "MA1200".
  *         - title (string): Its name; "" when it is not known.
+ *     Optional:
+ *         - recentCount (number): How many years show before the earlier ones are asked for.
+ *     Default:
+ *         - recentCount: RECENT_YEARS
  * Returns:
  *     HTMLElement: The row, not on the page yet.
  */
-function drawCourse(course, title) {
+function drawCourse(course, title, recentCount = RECENT_YEARS) {
   const name = createNode("p", "course__name");
   name.append(createNode("span", "course__code", course), createNode("span", "", title));
   const row = createNode("li", "course");
@@ -1020,9 +950,60 @@ function drawCourse(course, title) {
   for (const eachList of papers.get(course)) {
     years.append(drawTag(course, eachList));
   }
+  const earlier = [...years.children].slice(recentCount);
+  // One more year takes no more room than the button for it would.
+  if (earlier.length > 1) {
+    years.append(createMore(course, earlier));
+  }
   row.append(name, years);
 
   return row;
+}
+
+/**
+ * Hide a course's earlier years, and make the button that shows and hides them.
+ *
+ * Parameters:
+ *     Mandatory:
+ *         - course (string): e.g. "MA1200".
+ *         - earlier (HTMLElement[]): Their tags.
+ * Returns:
+ *     HTMLElement: The button, not on the page yet.
+ */
+function createMore(course, earlier) {
+  const button = createNode("button", "tags__more");
+  button.type = "button";
+
+  /**
+   * Show or hide the earlier years, and say what the button does next.
+   *
+   * Parameters:
+   *     Mandatory:
+   *         - isOpen (boolean): Whether they show.
+   */
+  function setOpen(isOpen) {
+    for (const eachTag of earlier) {
+      eachTag.hidden = !isOpen;
+    }
+    let label = `${earlier.length} earlier`;
+    if (isOpen) {
+      label = "Fewer";
+    }
+    button.textContent = label;
+    button.ariaLabel = `${label} years of ${course}`;
+    button.ariaExpanded = String(isOpen);
+  }
+
+  setOpen(false);
+  button.addEventListener("click", () => {
+    const isOpen = button.ariaExpanded !== "true";
+    setOpen(isOpen);
+    if (isOpen) {
+      dealTags(earlier, 0);
+    }
+  });
+
+  return button;
 }
 
 /**
@@ -1036,16 +1017,11 @@ function drawCourse(course, title) {
  *     HTMLElement: The tag, not on the page yet.
  */
 function drawTag(course, list) {
-  let tagName = "span";
-  if (isLocal) {
-    tagName = "a";
+  if (!isLocal) {
+    return createNode("span", "tag", list.year);
   }
-  const tag = createNode(tagName, "tag");
-  tag.append(createNode("span", "tag__year", list.year));
-  tag.style.setProperty("--column", columns.indexOf(list.year) + 1);
-  if (isLocal) {
-    linkTag(tag, course, list);
-  }
+  const tag = createNode("a", "tag", list.year);
+  linkTag(tag, course, list);
 
   return tag;
 }
@@ -1086,7 +1062,7 @@ try {
 } catch {
   // The browser keeps nothing for sites, so there is nothing to forget.
 }
-element.updated.textContent = `Library catalogue of ${writeDate(CATALOGUE.updated)}`;
+element.updated.textContent = `Last checked: ${writeDate(CATALOGUE.updated)}`;
 if (CATALOGUE.added.names.length > 0) {
   element["new-button"].textContent = `New papers, ${writeDate(CATALOGUE.added.on)}`;
   element["new-button"].hidden = false;

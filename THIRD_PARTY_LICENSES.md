@@ -77,7 +77,4 @@ Loaded dynamically from Google Fonts in `page/index.html` and `page/search.html`
 files are bundled in this repository):
 
 - **Newsreader** — SIL OFL 1.1
-- **Poppins** — SIL OFL 1.1
-- **Hanken Grotesk** — SIL OFL 1.1
 - **Google Sans Flex** — SIL OFL 1.1
-- **Google Sans Code** — SIL OFL 1.1

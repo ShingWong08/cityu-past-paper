@@ -320,7 +320,7 @@ function writeDate(dateText) {
 }
 
 /**
- * Populate catalogue date, hero eyebrow, summary statistics, and the JUPAS directory.
+ * Populate catalogue date, summary statistics, and the JUPAS directory.
  */
 function populateMeta() {
   const courseTotal = papers.size;
@@ -329,15 +329,12 @@ function populateMeta() {
   const lastYear = allYears[0]?.split("-")[1] ?? "2026";
 
   document.getElementById("home-updated").textContent =
-    `Library catalogue of ${writeDate(CATALOGUE.updated)}`;
+    `Last checked: ${writeDate(CATALOGUE.updated)}`;
   if (CATALOGUE.added?.names?.length > 0) {
     const newLink = document.getElementById("home-new");
     newLink.textContent = `New papers, ${writeDate(CATALOGUE.added.on)}`;
     newLink.hidden = false;
   }
-  document.getElementById("home-eyebrow").textContent =
-    `${courseTotal.toLocaleString("en")} COURSES · ${programmeTotal} JUPAS PROGRAMMES` +
-    ` · ${firstYear}–${lastYear}`;
   document.getElementById("stat-courses").textContent = courseTotal.toLocaleString("en");
   document.getElementById("stat-programmes").textContent = String(programmeTotal);
   document.getElementById("stat-years").textContent = `${allYears.length} yrs`;
@@ -516,9 +513,8 @@ function makeProgrammeCell({ code, title, courseCount, paperCount }) {
   }
 
   const arrowSpan = document.createElement("span");
-  arrowSpan.className = "prog-cell__arrow";
+  arrowSpan.className = "prog-cell__arrow arrow";
   arrowSpan.setAttribute("aria-hidden", "true");
-  arrowSpan.textContent = "→";
   metaSpan.append(arrowSpan);
   topRow.append(codeSpan, metaSpan);
 

@@ -37,7 +37,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400&amp;family=Google+Sans+Flex:wght@400&amp;family=Hanken+Grotesk:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,300..400&amp;family=Poppins:wght@400;500&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,300..400&amp;display=swap"
     />
     <link rel="stylesheet" href="style.css" />
     <script src="theme.js" defer></script>
@@ -156,11 +156,12 @@
     <main class="page-main">
       <section class="search-band" aria-labelledby="search-title">
         <div class="rail-col search-band__in">
+          <i aria-hidden="true" class="rivet rivet--bl"></i>
+          <i aria-hidden="true" class="rivet rivet--br"></i>
           <div class="search-stage" aria-hidden="true">
             <div class="search-orb search-orb--cyan"></div>
             <div class="search-orb search-orb--warm"></div>
           </div>
-          <p class="eyebrow">COURSE &amp; JUPAS FINDER</p>
           <h1 id="search-title">Past papers by course or JUPAS code</h1>
           <form class="search__form" id="search-form" novalidate>
             <div class="finder" id="finder">
@@ -221,8 +222,7 @@
               </div>
             </div>
             <p class="help" id="courses-help">
-              For example MA1200, calculus or JS1204. Separate several with commas, or type *
-              for every course.
+              e.g. MA1200, JS1204, CS2115. * represents every course.
             </p>
           </form>
         </div>
@@ -230,8 +230,6 @@
 
       <section class="frame-section results-band" aria-labelledby="results-title">
         <div class="rail-col results__in">
-          <i aria-hidden="true" class="rivet rivet--tl"></i>
-          <i aria-hidden="true" class="rivet rivet--tr"></i>
           <h2 class="visually-hidden" id="results-title">Papers found</h2>
           <p class="results__text" id="results-text" role="status"></p>
           <div id="found" hidden>

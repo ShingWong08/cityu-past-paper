@@ -47,7 +47,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400&amp;family=Google+Sans+Flex:wght@400&amp;family=Hanken+Grotesk:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,300..400&amp;family=Poppins:wght@400;500&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,300..400&amp;display=swap"
     />
     <link rel="stylesheet" href="home.css" />
     <script src="theme.js" defer></script>
@@ -113,12 +113,11 @@
     <main>
       <section class="hero-band">
         <div class="rail-col hero">
-          <p class="eyebrow enter" id="home-eyebrow" style="--d: 0.12s">
-            CityU library exam papers
-          </p>
+          <i aria-hidden="true" class="rivet rivet--bl"></i>
+          <i aria-hidden="true" class="rivet rivet--br"></i>
           <h1 class="hero__title enter" style="--d: 0.24s">Every past paper, one search.</h1>
           <p class="hero__sub enter" style="--d: 0.36s">
-            Type a course code, subject name, or JUPAS code to open every exam year on one page.
+            Search by course code, name or JUPAS code.
           </p>
 
           <div class="hero__search-wrap enter" style="--d: 0.48s">
@@ -311,32 +310,21 @@
               <p class="gsearch__status" id="home-status" role="status"></p>
             </form>
 
-            <nav class="hero__hints" aria-label="Quick searches">
-              <span class="hero__hints-label">Try:</span>
-              <a href="search.html?courses=MA1200">MA1200</a>
-              <a href="search.html?courses=CS2115">CS2115</a>
-              <a href="search.html?courses=JS1204">JS1204</a>
-              <a href="search.html?courses=JS1002">JS1002</a>
-              <a href="search.html?courses=*">All courses (*)</a>
-            </nav>
           </div>
         </div>
       </section>
 
       <section class="frame-section" aria-labelledby="prog-heading">
         <div class="rail-col prog-section">
-          <i aria-hidden="true" class="rivet rivet--tl"></i>
-          <i aria-hidden="true" class="rivet rivet--tr"></i>
           <div class="prog-head">
             <div class="prog-head__top">
               <div>
-                <p class="eyebrow">JUPAS DIRECTORY</p>
                 <h2 class="section-title prog-head__title" id="prog-heading">
                   Browse by programme
                 </h2>
               </div>
               <a class="prog-head__all" href="search.html"
-                >Open full finder <span aria-hidden="true">→</span></a
+                >Open full finder <span class="arrow" aria-hidden="true"></span></a
               >
             </div>
             <div
@@ -370,7 +358,7 @@
               <p class="fact__stat" id="stat-programmes">—</p>
               <p class="fact__title">JUPAS programmes</p>
               <p class="fact__body">
-                Enter any JUPAS code to pull up all four years of courses in one aligned table.
+                Enter any JUPAS code to pull up all four years of courses in one list.
               </p>
             </div>
             <div class="fact">

@@ -16,7 +16,8 @@ themselves.
    - Enter, or a click on a row, searches. `MA12` finds every course starting with MA12, and `*` finds every course.
    - Tab fills in the code in grey, ready for you to type another. The arrow keys choose a different row.
    - A JUPAS code finds every course of the programme's four years. Those with papers come first.
-2. The page shows which years have papers. On a wide screen, several courses share a table; point at a mark to see its year.
+2. Each course shows its five latest years with papers. Press, for example, **9 earlier** for the rest. A search that finds
+   one course shows all its years.
 
 
 You can bookmark a search, or send its address to someone else: it ends in, for example, `?courses=MA1200,CS2115`.
@@ -104,8 +105,8 @@ Only the folder `page` is published. After that, every push publishes the page a
 
 ## Keep it up to date
 
-The library's catalogue does not let other sites' pages read it, so the page has a copy, `page/catalogue.js`. The date of
-the copy is at the top of the page.
+The library's catalogue does not let other sites' pages read it, so the page has a copy, `page/catalogue.js`. **Last checked**
+at the top of the page is the date of the copy.
 
 Once the page is published, GitHub checks the catalogue on the 1st, 11th and 21st of each month. When the library has new
 papers, **New papers** appears at the top of the page: press it to see them. On your own computer, run `git pull`
@@ -157,8 +158,7 @@ The library's [conditions of use](https://www.cityu.edu.hk/lib/eres/eres_use_res
 systematic or excessive downloading, by hand or by program, so download only what you need.
 
 The design follows the Atelier theme of [Hallmark](https://github.com/Nutlope/hallmark), MIT licensed. The fonts are from
-Google Fonts: Newsreader for titles, Google Sans Flex for text, Poppins for buttons, Hanken Grotesk for the search box, and
-Google Sans Code for codes and years.
+Google Fonts: Newsreader for titles, and Google Sans Flex for everything else.
 
 ## License
 
