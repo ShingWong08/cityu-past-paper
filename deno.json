@@ -1,0 +1,5 @@
+{
+  "tasks": {
+    "start": "deno run --allow-net=0.0.0.0:80,127.0.0.1,lbdata.cityu.edu.hk.ezproxy.cityu.edu.hk --allow-sys=networkInterfaces,hostname --allow-read --allow-write --allow-env --allow-run local.mjs"
+  }
+}

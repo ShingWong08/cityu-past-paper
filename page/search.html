@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CityU Past Papers</title>
+    <meta
+      name="description"
+      content="Find the years a CityU course has past exam papers for, by course or JUPAS code, and download them."
+    />
+    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#faf9f5" />
+    <script>
+      (function () {
+        try {
+          var storedTheme = localStorage.getItem("cityu-theme");
+          if (storedTheme !== "light" && storedTheme !== "dark") {
+            if (matchMedia("(prefers-color-scheme: dark)").matches) {
+              storedTheme = "dark";
+            } else {
+              storedTheme = "light";
+            }
+          }
+          document.documentElement.setAttribute("data-theme", storedTheme);
+          document.documentElement.style.colorScheme = storedTheme;
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) {
+            if (storedTheme === "dark") {
+              themeMeta.setAttribute("content", "#11100f");
+            } else {
+              themeMeta.setAttribute("content", "#faf9f5");
+            }
+          }
+        } catch {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400&amp;family=Google+Sans+Flex:wght@400&amp;family=Hanken+Grotesk:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,300..400&amp;family=Poppins:wght@400;500&amp;display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js" defer></script>
+    <script src="catalogue.js" defer></script>
+    <script src="programmes.js" defer></script>
+    <script src="zip.js" defer></script>
+    <script src="settings.js" defer></script>
+    <script src="library.js" defer></script>
+    <script src="motion.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#courses">Skip to search</a>
+
+    <header class="mast">
+      <div class="rail-col mast__in">
+        <i aria-hidden="true" class="rivet rivet--bl"></i>
+        <i aria-hidden="true" class="rivet rivet--br"></i>
+        <a class="wordmark" href="index.html">CityU Past Papers</a>
+        <div class="mast__end">
+          <button class="quiet" id="new-button" type="button" hidden></button>
+          <span id="updated"></span>
+          <div class="mast__actions">
+            <details class="access" id="access">
+              <summary id="access-title">Sign in</summary>
+              <div class="access__panel">
+                <div class="card">
+                  <form class="card__part" id="access-form">
+                    <h2 class="card__title">Signing in</h2>
+                    <div class="card__part" id="relay-part">
+                      <fieldset class="choice" id="relay-choice">
+                        <legend class="visually-hidden">Which relay to use</legend>
+                        <label
+                          ><input type="radio" name="relay-kind" id="shared-relay" />
+                          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+                          </svg>
+                          Shared relay, needs its password</label
+                        >
+                        <label
+                          ><input type="radio" name="relay-kind" id="own-relay" /> My own
+                          relay</label
+                        >
+                      </fieldset>
+                      <p class="card__note" id="shared-part">
+                        Your cookie goes through the Cloudflare account of this site's owner.
+                        Use it only if you trust them.
+                      </p>
+                      <div class="card__part" id="own-part">
+                        <p class="card__note">
+                          Free, with a Cloudflare and a GitHub account. Choose a password when
+                          it asks, then paste the relay's address here.
+                        </p>
+                        <a class="deploy" id="deploy-link" target="_blank" rel="noreferrer"
+                          >Deploy to Cloudflare</a
+                        >
+                        <label
+                          >Relay address
+                          <input
+                            id="relay"
+                            type="url"
+                            required
+                            autocomplete="off"
+                            placeholder="https://past-papers-relay.name.workers.dev"
+                        /></label>
+                      </div>
+                      <label
+                        >Relay password
+                        <input id="password" type="password" required autocomplete="off"
+                      /></label>
+                    </div>
+                    <div class="card__part" id="cookie-part" hidden>
+                      <div class="card__part" id="city-part" hidden>
+                        <button class="go" id="city-button" type="button">
+                          Sign in at CityU
+                        </button>
+                        <p class="card__note">
+                          Opens CityU's own page in a new window. Or paste the cookie:
+                        </p>
+                      </div>
+                      <label
+                        >Library cookie
+                        <input
+                          id="cookie"
+                          type="password"
+                          required
+                          autocomplete="off"
+                          aria-describedby="cookie-help"
+                      /></label>
+                      <p class="card__note" id="cookie-help">
+                        <a
+                          href="https://ezproxy.cityu.edu.hk/login?url=http://lbdata.cityu.edu.hk/exam_paper/2024-2025/MA/index.html"
+                          target="_blank"
+                          rel="noreferrer"
+                          >Sign in at the library</a
+                        >. On its page, press F12, open Application, then Cookies, and copy the
+                        value of <b>ezproxy</b>.
+                      </p>
+                    </div>
+                    <div class="card__end">
+                      <button class="go" id="access-button">Sign in</button>
+                      <button class="quiet" id="sign-out-button" type="button" hidden>
+                        Sign out
+                      </button>
+                      <p id="access-text" role="status"></p>
+                    </div>
+                  </form>
+                  <section class="card__part">
+                    <h2 class="card__title">Downloading papers</h2>
+                    <ol class="steps">
+                      <li>Sign in once. When the cookie ends, paste a new one.</li>
+                      <li>Tick the years you want.</li>
+                      <li>Press Download. One paper is saved as a PDF, several as a ZIP.</li>
+                    </ol>
+                    <p>The years you have downloaded turn dark blue.</p>
+                    <p class="card__note" id="privacy-text">
+                      What you sign in with stays in this browser, and goes only to the relay
+                      you choose.
+                    </p>
+                  </section>
+                </div>
+              </div>
+            </details>
+            <button
+              class="theme-toggle"
+              id="theme-toggle"
+              type="button"
+              aria-label="Switch to dark theme"
+              title="Switch to dark theme"
+            >
+              <span class="icon-swap" aria-hidden="true">
+                <svg
+                  class="theme-icon theme-icon--sun"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="4.25" />
+                  <path
+                    d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+                  />
+                </svg>
+                <svg
+                  class="theme-icon theme-icon--moon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M20.2 14.5A8.2 8.2 0 1 1 9.5 3.8a6.4 6.4 0 0 0 10.7 10.7Z" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <section class="search-band" aria-labelledby="search-title">
+        <div class="rail-col search-band__in">
+          <div class="search-stage" aria-hidden="true">
+            <div class="search-orb search-orb--cyan"></div>
+            <div class="search-orb search-orb--warm"></div>
+          </div>
+          <p class="eyebrow">COURSE &amp; JUPAS FINDER</p>
+          <h1 id="search-title">Past papers by course or JUPAS code</h1>
+          <form class="search__form" id="search-form" novalidate>
+            <div class="finder" id="finder">
+              <div class="finder__box">
+                <label class="finder__label" for="courses">
+                  <svg class="icon" id="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.75" />
+                    <path d="M15.5 15.5 21 21" />
+                  </svg>
+                  <span class="visually-hidden">Course codes, course names or JUPAS codes</span>
+                </label>
+                <div class="finder__field">
+                  <input
+                    id="courses"
+                    name="courses"
+                    type="text"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-controls="suggestions"
+                    aria-autocomplete="both"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    enterkeyhint="search"
+                    spellcheck="false"
+                    placeholder="Course code, name or JUPAS code"
+                    aria-describedby="courses-help"
+                  />
+                  <p class="finder__completion" id="completion" aria-hidden="true"></p>
+                </div>
+                <button
+                  class="finder__clear"
+                  id="clear-button"
+                  type="button"
+                  tabindex="-1"
+                  aria-label="Clear the search"
+                  hidden
+                >
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                </button>
+                <button class="go" type="submit">Search</button>
+              </div>
+              <div class="menu" id="menu" hidden>
+                <div class="menu__list" id="menu-list">
+                  <ul
+                    class="menu__rows"
+                    id="suggestions"
+                    role="listbox"
+                    aria-label="Programmes and courses"
+                  ></ul>
+                  <div class="menu__mark" id="mark" aria-hidden="true">
+                    <ul class="menu__rows" id="mark-rows"></ul>
+                    <kbd>Enter</kbd>
+                  </div>
+                </div>
+                <p class="menu__text" id="menu-text" role="status"></p>
+              </div>
+            </div>
+            <p class="help" id="courses-help">
+              For example MA1200, calculus or JS1204. Separate several with commas, or type *
+              for every course.
+            </p>
+          </form>
+        </div>
+      </section>
+
+      <section class="frame-section results-band" aria-labelledby="results-title">
+        <div class="rail-col results__in">
+          <i aria-hidden="true" class="rivet rivet--tl"></i>
+          <i aria-hidden="true" class="rivet rivet--tr"></i>
+          <h2 class="visually-hidden" id="results-title">Papers found</h2>
+          <p class="results__text" id="results-text" role="status"></p>
+          <div id="found" hidden>
+            <ul class="ledger" id="ledger-rows"></ul>
+            <p class="help" id="ledger-more" hidden></p>
+          </div>
+          <div class="bar" id="bar" hidden>
+            <p class="bar__text" id="bar-text" role="status"></p>
+            <button class="quiet" id="untick-button" type="button">Untick all</button>
+            <button class="go" id="download-button" type="button">Download</button>
+            <p class="bar__problems" id="problems"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <div class="rail-col site-foot__in">
+        <i aria-hidden="true" class="rivet rivet--tl"></i>
+        <i aria-hidden="true" class="rivet rivet--tr"></i>
+        <p class="site-foot__note">
+          This is not an official CityU website. The papers belong to CityU, and are for its
+          students and staff.
+        </p>
+        <nav class="site-foot__links" aria-label="Footer">
+          <a href="index.html">Home</a>
+          <a href="search.html?courses=*">All courses</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CityU Past Papers</title>
+    <meta
+      name="description"
+      content="Find the years a CityU course has past exam papers for, by course code, subject name, or JUPAS code."
+    />
+    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#faf9f5" />
+    <script>
+      (function () {
+        try {
+          var storedTheme = localStorage.getItem("cityu-theme");
+          if (storedTheme !== "light" && storedTheme !== "dark") {
+            if (matchMedia("(prefers-color-scheme: dark)").matches) {
+              storedTheme = "dark";
+            } else {
+              storedTheme = "light";
+            }
+          }
+          document.documentElement.setAttribute("data-theme", storedTheme);
+          document.documentElement.style.colorScheme = storedTheme;
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) {
+            if (storedTheme === "dark") {
+              themeMeta.setAttribute("content", "#11100f");
+            } else {
+              themeMeta.setAttribute("content", "#faf9f5");
+            }
+          }
+        } catch {}
+      })();
+    </script>
+    <script>
+      if (new URLSearchParams(location.search).has("courses"))
+        location.replace("search.html" + location.search);
+    </script>
+    <script>
+      try {
+        if (sessionStorage.getItem("cityu-home-entered"))
+          document.documentElement.setAttribute("data-entered", "");
+      } catch {}
+    </script>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400&amp;family=Google+Sans+Flex:wght@400&amp;family=Hanken+Grotesk:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,300..400&amp;family=Poppins:wght@400;500&amp;display=swap"
+    />
+    <link rel="stylesheet" href="home.css" />
+    <script src="theme.js" defer></script>
+    <script src="catalogue.js" defer></script>
+    <script src="programmes.js" defer></script>
+    <script src="glass.js" defer></script>
+    <script src="motion.js" defer></script>
+    <script src="home.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#home-input">Skip to search</a>
+
+    <header class="topbar">
+      <div class="rail-col topbar__in">
+        <i aria-hidden="true" class="rivet rivet--bl"></i>
+        <i aria-hidden="true" class="rivet rivet--br"></i>
+        <a class="brand" href="index.html">CityU Past Papers</a>
+        <div class="topbar__end">
+          <a class="topbar__new" id="home-new" href="search.html?new=1" hidden></a>
+          <span class="topbar__date" id="home-updated"></span>
+          <div class="topbar__actions">
+            <a class="topbar__open" href="search.html">Open finder</a>
+            <button
+              class="theme-toggle"
+              id="theme-toggle"
+              type="button"
+              aria-label="Switch to dark theme"
+              title="Switch to dark theme"
+            >
+              <span class="icon-swap" aria-hidden="true">
+                <svg
+                  class="theme-icon theme-icon--sun"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="4.25" />
+                  <path
+                    d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+                  />
+                </svg>
+                <svg
+                  class="theme-icon theme-icon--moon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M20.2 14.5A8.2 8.2 0 1 1 9.5 3.8a6.4 6.4 0 0 0 10.7 10.7Z" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero-band">
+        <div class="rail-col hero">
+          <p class="eyebrow enter" id="home-eyebrow" style="--d: 0.12s">
+            CityU library exam papers
+          </p>
+          <h1 class="hero__title enter" style="--d: 0.24s">Every past paper, one search.</h1>
+          <p class="hero__sub enter" style="--d: 0.36s">
+            Type a course code, subject name, or JUPAS code to open every exam year on one page.
+          </p>
+
+          <div class="hero__search-wrap enter" style="--d: 0.48s">
+            <div class="hero__stage" aria-hidden="true">
+              <div class="stage-orbs">
+                <div class="stage-orb stage-orb--lake"></div>
+                <div class="stage-orb stage-orb--aqua"></div>
+                <div class="stage-orb stage-orb--warm"></div>
+              </div>
+              <div class="stage-grid" id="stage-grid"></div>
+            </div>
+
+            <form class="gsearch" id="home-form" novalidate>
+              <div
+                class="gsearch__host"
+                id="glass-search-host"
+                data-glass-host=""
+                data-state="closed"
+              >
+                <div class="gsearch__clip" id="glass-search-clip">
+                  <div class="gsearch__bar" id="glass-search-bar">
+                    <svg
+                      class="gsearch__lens"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <button
+                      type="button"
+                      class="gsearch__chip"
+                      id="home-layer-chip"
+                      hidden
+                    ></button>
+                    <div class="gsearch__field">
+                      <input
+                        id="home-input"
+                        type="text"
+                        role="combobox"
+                        aria-label="Search course codes, course names, or JUPAS codes"
+                        aria-expanded="false"
+                        aria-controls="home-list"
+                        aria-autocomplete="both"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        enterkeyhint="search"
+                        spellcheck="false"
+                        placeholder="MA1200, calculus, or JS1204"
+                      />
+                      <span
+                        class="gsearch__completion"
+                        id="home-completion"
+                        aria-hidden="true"
+                      ></span>
+                    </div>
+                    <button
+                      type="button"
+                      class="gsearch__clear"
+                      id="home-clear"
+                      aria-label="Clear search"
+                      tabindex="-1"
+                      hidden
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m6 6 12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                    <button type="submit" class="gsearch__go" id="home-submit">Search</button>
+                  </div>
+                  <div class="gsearch__body" id="glass-search-body">
+                    <div class="gsearch__rule" aria-hidden="true"></div>
+                    <div class="gsearch__chips" id="home-chips" hidden></div>
+                    <ul
+                      class="gsearch__list"
+                      id="home-list"
+                      role="listbox"
+                      aria-label="Matching programmes and courses"
+                    ></ul>
+                    <p class="gsearch__empty" id="home-empty" hidden></p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="gsearch__drop"
+                  data-glass-drop=""
+                  data-layer="programmes"
+                  aria-label="Filter JUPAS programmes"
+                  title="JUPAS programmes"
+                  aria-pressed="false"
+                  tabindex="-1"
+                >
+                  <span
+                    aria-hidden="true"
+                    data-glass-fallback=""
+                    class="gsearch__drop-fb"
+                  ></span>
+                  <span aria-hidden="true" class="gsearch__drop-icon">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+                      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+                      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+                      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+                    </svg>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="gsearch__drop"
+                  data-glass-drop=""
+                  data-layer="courses"
+                  aria-label="Filter courses with papers"
+                  title="Courses with papers"
+                  aria-pressed="false"
+                  tabindex="-1"
+                >
+                  <span
+                    aria-hidden="true"
+                    data-glass-fallback=""
+                    class="gsearch__drop-fb"
+                  ></span>
+                  <span aria-hidden="true" class="gsearch__drop-icon">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5Z"
+                      />
+                      <path d="M14 3.5v5h5" />
+                      <path d="M9 13h6M9 16.5h4" />
+                    </svg>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="gsearch__drop"
+                  data-glass-drop=""
+                  data-layer="all"
+                  aria-label="Browse every course"
+                  title="Browse all courses (*)"
+                  aria-pressed="false"
+                  tabindex="-1"
+                >
+                  <span
+                    aria-hidden="true"
+                    data-glass-fallback=""
+                    class="gsearch__drop-fb"
+                  ></span>
+                  <span aria-hidden="true" class="gsearch__drop-icon">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m12 3.5 8 4.5-8 4.5L4 8Z" />
+                      <path d="m4 12.5 8 4.5 8-4.5" />
+                      <path d="m4 16.5 8 4.5 8-4.5" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <p class="gsearch__status" id="home-status" role="status"></p>
+            </form>
+
+            <nav class="hero__hints" aria-label="Quick searches">
+              <span class="hero__hints-label">Try:</span>
+              <a href="search.html?courses=MA1200">MA1200</a>
+              <a href="search.html?courses=CS2115">CS2115</a>
+              <a href="search.html?courses=JS1204">JS1204</a>
+              <a href="search.html?courses=JS1002">JS1002</a>
+              <a href="search.html?courses=*">All courses (*)</a>
+            </nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame-section" aria-labelledby="prog-heading">
+        <div class="rail-col prog-section">
+          <i aria-hidden="true" class="rivet rivet--tl"></i>
+          <i aria-hidden="true" class="rivet rivet--tr"></i>
+          <div class="prog-head">
+            <div class="prog-head__top">
+              <div>
+                <p class="eyebrow">JUPAS DIRECTORY</p>
+                <h2 class="section-title prog-head__title" id="prog-heading">
+                  Browse by programme
+                </h2>
+              </div>
+              <a class="prog-head__all" href="search.html"
+                >Open full finder <span aria-hidden="true">→</span></a
+              >
+            </div>
+            <div
+              class="prog-tabs"
+              id="prog-tabs"
+              role="tablist"
+              aria-label="Filter programmes by college"
+            ></div>
+          </div>
+          <div class="prog-grid-wrap">
+            <ul class="prog-grid" id="prog-grid"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame-section" aria-labelledby="facts-heading">
+        <div class="rail-col frame-section__in frame-section__in--facts">
+          <i aria-hidden="true" class="rivet rivet--tl"></i>
+          <i aria-hidden="true" class="rivet rivet--tr"></i>
+          <h2 class="section-title" id="facts-heading">Everything in one place</h2>
+          <div class="facts">
+            <div class="fact">
+              <p class="eyebrow">Fig 0.1</p>
+              <p class="fact__stat" id="stat-courses">—</p>
+              <p class="fact__title">Courses indexed</p>
+              <p class="fact__body">
+                Every course with exam papers in the CityU library catalogue, refreshed every
+                ten days.
+              </p>
+            </div>
+            <div class="fact">
+              <p class="eyebrow">Fig 0.2</p>
+              <p class="fact__stat" id="stat-programmes">—</p>
+              <p class="fact__title">JUPAS programmes</p>
+              <p class="fact__body">
+                Enter any JUPAS code to pull up all four years of courses in one aligned table.
+              </p>
+            </div>
+            <div class="fact">
+              <p class="eyebrow">Fig 0.3</p>
+              <p class="fact__stat" id="stat-years">—</p>
+              <p class="fact__title" id="stat-range">1996 to 2026</p>
+              <p class="fact__body">
+                Compare availability across decades, tick what you want, and save as PDF or ZIP.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <div class="rail-col site-foot__in">
+        <i aria-hidden="true" class="rivet rivet--tl"></i>
+        <i aria-hidden="true" class="rivet rivet--tr"></i>
+        <p class="site-foot__note">
+          This is not an official CityU website. The papers belong to CityU, and are for its
+          students and staff.
+        </p>
+        <nav class="site-foot__links" aria-label="Footer">
+          <a href="search.html">Open finder</a>
+          <a href="search.html?courses=*">All courses</a>
+          <a href="https://github.com/bilalgursen/liquid-glass" target="_blank" rel="noreferrer"
+            >Liquid Glass UI (MIT)</a
+          >
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

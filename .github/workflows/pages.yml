@@ -1,0 +1,40 @@
+# Puts the folder page on GitHub Pages after each push. Every ten days it also checks the
+# library for new papers, keeps what it finds in page/catalogue.js, and publishes that.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "20 19 1,11,21 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      # When it fails, GitHub sends the owner a mail, and the page stays as it is.
+      - name: Check the library for new papers
+        if: github.event_name != 'push'
+        run: |
+          node update.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || git commit --all --message "Check the library for new papers"
+          git push
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: page
+      - id: deployment
+        uses: actions/deploy-pages@v5
