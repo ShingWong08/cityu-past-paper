@@ -1,8 +1,8 @@
 /**
  * The page. It finds the courses that a code, a name or a JUPAS code stands for, and shows
  * a row for each, with a tag for each academic year it has papers in. The courses come from
- * catalogue.js and programmes.js. It asks the library for nothing: signing in and
- * downloading are in the folder local, which only local.mjs adds to the page.
+ * catalogue.js and programmes.js. It asks the library for nothing. When local.mjs serves the
+ * page, it adds local/papers.js, which lets each year open the library's list.
  */
 
 "use strict";
@@ -28,8 +28,8 @@ for (const eachElement of document.querySelectorAll("[id]")) {
   element[eachElement.id] = eachElement;
 }
 
-// Whether local.mjs serves the page: only then it has the bar to download with.
-const isLocal = element.bar !== undefined;
+// Whether local.mjs serves the page: only then it says where the downloads are.
+const isLocal = element["downloads-text"] !== undefined;
 // Phones and tablets, where the keyboard takes half of the screen.
 const hasNoHover = matchMedia("(hover: none)");
 // Every course in the library -> its lists, newest first, each { year, department }.
@@ -705,17 +705,13 @@ function runSearch() {
 }
 
 /**
- * Show the courses that got papers when the library was last seen to have new ones. Where
- * they can be downloaded, the years that are new and not saved yet are ticked.
+ * Show the courses that got papers when the library was last seen to have new ones.
  */
 function showNew() {
   const { on, names } = CATALOGUE.added;
   const courses = new Set();
   for (const eachName of names) {
     courses.add(eachName.split(" ")[0]);
-  }
-  if (isLocal) {
-    pickNew(names);
   }
   drawFound([], new Set([...courses].sort()));
   element["results-text"].textContent =
@@ -799,10 +795,10 @@ function describeFound(programmes, courses, missing) {
  */
 function describeDownload() {
   if (isLocal) {
-    return "Tick the years you want, then press Download.";
+    return "Click a year to open the library's list.";
   }
 
-  return "To download them, run this page on your own computer: see Download, at the top.";
+  return "To download them, see Download at the top of the page.";
 }
 
 /**
@@ -815,10 +811,9 @@ function describeDownload() {
  */
 function drawFound(programmes, courses) {
   if (isLocal) {
-    forgetTicks();
+    forgetTags();
   }
   columns = listColumns(programmes, courses);
-  element["ledger-rows"].classList.toggle("ledger--plain", !isLocal);
   element["ledger-rows"].classList.toggle("ledger--table", columns.length > 0);
   element["ledger-rows"].style.setProperty("--columns", columns.length);
   const rows = document.createDocumentFragment();
@@ -835,14 +830,9 @@ function drawFound(programmes, courses) {
   if (programmes.length > 0 && others.size > 0) {
     drawGroup("Other courses", others, rows);
   } else if (others.size > 1) {
-    let heading = "Courses";
-    if (isLocal) {
-      // Its checkbox ticks all of them.
-      heading = "All years";
-    }
-    drawGroup(heading, others, rows);
+    drawGroup("Courses", others, rows);
   } else {
-    // One course needs no heading: its own checkbox stands for all of it.
+    // One course needs no heading.
     for (const [course, title] of others) {
       rows.append(drawCourse(course, title));
     }
@@ -850,7 +840,7 @@ function drawFound(programmes, courses) {
   element["ledger-rows"].replaceChildren(rows);
   dealRows(element["ledger-rows"]);
   if (isLocal) {
-    showPicked();
+    showDownloaded();
   }
 
   const more = element["ledger-more"];
@@ -934,7 +924,6 @@ function drawColumns() {
  */
 function drawProgramme(code, rows, drawn) {
   const { title, term, groups } = PROGRAMMES[code];
-  const names = [];
   const found = new Map();
   const missing = new Map();
   let courseCount = 0;
@@ -950,12 +939,11 @@ function drawProgramme(code, rows, drawn) {
       for (const eachCourse of listed) {
         found.set(eachCourse, courseTitle);
         drawn.add(eachCourse);
-        names.push(...nameLists(eachCourse));
       }
     }
   }
 
-  const heading = drawHeading("ledger__programme", `${code} ${title}`, names);
+  const heading = drawHeading("ledger__programme", `${code} ${title}`);
   heading.append(
     createNode(
       "p",
@@ -982,11 +970,7 @@ function drawProgramme(code, rows, drawn) {
  *         - rows (DocumentFragment): Where the rows go.
  */
 function drawGroup(text, courses, rows) {
-  const names = [];
-  for (const eachCourse of courses.keys()) {
-    names.push(...nameLists(eachCourse));
-  }
-  rows.append(drawHeading("ledger__group", text, names));
+  rows.append(drawHeading("ledger__group", text));
   if (columns.length > 0) {
     rows.append(drawColumns());
   }
@@ -996,33 +980,25 @@ function drawGroup(text, courses, rows) {
 }
 
 /**
- * Make a heading, with a checkbox for all the years under it where they can be downloaded.
+ * Make a heading.
  *
  * Parameters:
  *     Mandatory:
  *         - className (string): "ledger__programme" or "ledger__group".
  *         - text (string): What it says.
- *         - names (string[]): The years under it, as nameList names them.
  * Returns:
  *     HTMLElement: The row with the heading, not on the page yet.
  */
-function drawHeading(className, text, names) {
-  const label = createNode("label", "ledger__label");
-  if (isLocal && names.length > 0) {
-    label.append(createTick("", names));
-  }
-  label.append(text);
-  const heading = createNode("h3", "");
-  heading.append(label);
+function drawHeading(className, text) {
   const row = createNode("li", className);
-  row.append(heading);
+  row.append(createNode("h3", "", text));
 
   return row;
 }
 
 /**
- * Make the row of a course: its code and name, with a checkbox where it can be downloaded,
- * then a tag for each year, or that it has no papers.
+ * Make the row of a course: its code and name, then a tag for each year, or that it has no
+ * papers.
  *
  * Parameters:
  *     Mandatory:
@@ -1032,28 +1008,25 @@ function drawHeading(className, text, names) {
  *     HTMLElement: The row, not on the page yet.
  */
 function drawCourse(course, title) {
-  const label = createNode("label", "course__name");
-  label.append(createNode("span", "course__code", course), createNode("span", "", title));
+  const name = createNode("p", "course__name");
+  name.append(createNode("span", "course__code", course), createNode("span", "", title));
   const row = createNode("li", "course");
   if (!papers.has(course)) {
-    row.append(label, createNode("p", "course__empty", "No papers"));
+    row.append(name, createNode("p", "course__empty", "No papers"));
     return row;
   }
 
-  if (isLocal) {
-    label.prepend(createTick("", nameLists(course)));
-  }
   const years = createNode("div", "tags");
   for (const eachList of papers.get(course)) {
     years.append(drawTag(course, eachList));
   }
-  row.append(label, years);
+  row.append(name, years);
 
   return row;
 }
 
 /**
- * Make a tag: a year with papers, and a checkbox where they can be downloaded.
+ * Make a tag: a year with papers, which opens their list when local.mjs serves the page.
  *
  * Parameters:
  *     Mandatory:
@@ -1065,48 +1038,16 @@ function drawCourse(course, title) {
 function drawTag(course, list) {
   let tagName = "span";
   if (isLocal) {
-    tagName = "label";
+    tagName = "a";
   }
   const tag = createNode(tagName, "tag");
   tag.append(createNode("span", "tag__year", list.year));
   tag.style.setProperty("--column", columns.indexOf(list.year) + 1);
   if (isLocal) {
-    addTick(tag, `${course} ${list.year}`, nameList(course, list));
+    linkTag(tag, course, list);
   }
 
   return tag;
-}
-
-/**
- * Name one of a course's lists.
- *
- * Parameters:
- *     Mandatory:
- *         - course (string): e.g. "MA1200".
- *         - list (object): One of its lists in papers.
- * Returns:
- *     string: e.g. "MA1200 2024-2025 MA".
- */
-function nameList(course, { year, department }) {
-  return `${course} ${year} ${department}`;
-}
-
-/**
- * Name every list of a course.
- *
- * Parameters:
- *     Mandatory:
- *         - course (string): e.g. "MA1200".
- * Returns:
- *     string[]: As nameList; empty for a course without papers.
- */
-function nameLists(course) {
-  const names = [];
-  for (const eachList of papers.get(course) ?? []) {
-    names.push(nameList(course, eachList));
-  }
-
-  return names;
 }
 
 element["search-form"].addEventListener("submit", submitSearch);

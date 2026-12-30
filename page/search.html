@@ -45,7 +45,7 @@
     <script src="programmes.js" defer></script>
     <script src="motion.js" defer></script>
     <script src="app.js" defer></script>
-    <!-- local: scripts -->
+    <!-- local: script -->
   </head>
   <body>
     <a class="skip" href="#courses">Skip to search</a>
@@ -59,56 +59,60 @@
           <button class="quiet" id="new-button" type="button" hidden></button>
           <span id="updated"></span>
           <div class="mast__actions">
-            <!-- local: sign-in -->
+            <!-- local: panel -->
             <details class="access" id="access">
               <summary id="access-title">Download</summary>
               <div class="access__panel">
                 <div class="card">
                   <section class="card__part">
-                    <h2 class="card__title">Downloading papers</h2>
-                    <p>This site only searches. To download, run it on your own computer:</p>
+                    <h2 class="card__title">How to download</h2>
+                    <p>You can only search here. To download, run this site on your computer:</p>
                     <ol class="steps">
                       <li>
                         Install <a href="https://deno.com" target="_blank" rel="noreferrer">Deno</a>
                         and <a href="https://git-scm.com" target="_blank" rel="noreferrer">Git</a>.
                       </li>
                       <li>
-                        Get the project:
+                        Copy the project to your computer:
                         <code>git clone https://github.com/<wbr />ShingWong08/<wbr />cityu-past-paper.git</code>
                       </li>
                       <li>
-                        Start it: <code>cd cityu-past-paper</code> <code>deno task start</code>
+                        Start it:
+                        <code>cd cityu-past-paper</code>
+                        <code>deno task start</code>
                       </li>
                     </ol>
-                    <p>The same page opens there, and you sign in on CityU's own page.</p>
-                  </section>
-                  <section class="card__part">
-                    <h2 class="card__title">Before you download</h2>
                     <p>
-                      The library forbids systematic or excessive downloading, by hand or by
-                      program, and can suspend your access. Take only what you need.
-                    </p>
-                    <p class="card__note">
-                      <a
-                        href="https://www.cityu.edu.hk/lib/eres/eres_use_restriction.htm"
-                        target="_blank"
-                        rel="noreferrer"
-                        >The library's conditions of use</a
-                      >
+                      This page then opens again, with a link to the library's list on every year.
                     </p>
                     <p class="card__note">
                       <a
                         href="https://github.com/ShingWong08/cityu-past-paper#run-it-on-your-own-computer"
                         target="_blank"
                         rel="noreferrer"
-                        >All the steps, for Windows, macOS and Linux</a
+                        >Full steps for Windows, macOS and Linux</a
+                      >
+                    </p>
+                  </section>
+                  <section class="card__part">
+                    <h2 class="card__title">Library rules</h2>
+                    <p>
+                      CityU Library forbids systematic or excessive downloading, by hand or by
+                      program, and can suspend your access. Take only the papers you need.
+                    </p>
+                    <p class="card__note">
+                      <a
+                        href="https://www.cityu.edu.hk/lib/eres/eres_use_restriction.htm"
+                        target="_blank"
+                        rel="noreferrer"
+                        >Read the conditions of use</a
                       >
                     </p>
                   </section>
                 </div>
               </div>
             </details>
-            <!-- /local: sign-in -->
+            <!-- /local: panel -->
             <button
               class="theme-toggle"
               id="theme-toggle"
@@ -234,7 +238,6 @@
             <ul class="ledger" id="ledger-rows"></ul>
             <p class="help" id="ledger-more" hidden></p>
           </div>
-          <!-- local: bar -->
         </div>
       </section>
     </main>

@@ -3,8 +3,9 @@
 A web page that finds which years a CityU course has past exam papers for, by course code, course name or JUPAS code. It
 works in any current browser on Windows, macOS, Linux, Android and iOS, with nothing to install.
 
-The page on the web only searches. To download papers, [run it on your own computer](#run-it-on-your-own-computer) and
-sign in with your CityU account.
+The page on the web only searches. [Run it on your own computer](#run-it-on-your-own-computer) and each year also opens the
+library's list in your browser, where you sign in and save papers yourself. The files you save get their full names by
+themselves.
 
 **English** · [繁體中文](README_zh_Hant.md)
 
@@ -15,14 +16,8 @@ sign in with your CityU account.
    - Enter, or a click on a row, searches. `MA12` finds every course starting with MA12, and `*` finds every course.
    - Tab fills in the code in grey, ready for you to type another. The arrow keys choose a different row.
    - A JUPAS code finds every course of the programme's four years. Those with papers come first.
-2. On the web, the page shows which years have papers. On your own computer, tick the years you want, a whole course, or
-   everything with the top checkbox. Ticks stay while you search for other courses.
-3. Press **Download**. One paper is saved as a PDF, several as a ZIP with a folder for each course, each named like
-   `LW2903 2025-2026 Semester A Exam Question.pdf`. Keep the page open until it says Saved. Anything that could not be
-   fetched is listed there.
+2. The page shows which years have papers. On a wide screen, several courses share a table; point at a mark to see its year.
 
-What has been saved is unticked, so if a download fails or the sign-in ends half way, press Download again for the rest.
-Years you have downloaded turn dark blue. The page remembers them in your browser only.
 
 You can bookmark a search, or send its address to someone else: it ends in, for example, `?courses=MA1200,CS2115`.
 
@@ -34,7 +29,7 @@ You can bookmark a search, or send its address to someone else: it ends in, for 
 > large download allowed. Take only the papers you need, and ask the library when you are not sure.
 
 Works on Windows, macOS and Linux. It needs [Deno](https://deno.com) 2.5 or newer, or [Node.js](https://nodejs.org) 22 or
-newer, and Chrome or Edge for signing in (Brave and Chromium also work on macOS and Linux).
+newer. Any browser will do.
 
 1. Install Deno.
 
@@ -68,17 +63,36 @@ The page opens at <http://localhost/> (port 80). Other devices on the same local
 when it starts (for example `http://10.0.0.100/`). Port 80 may need Windows Firewall approval on private networks, or
 `sudo` on macOS and Linux.
 
-On the computer running the server, press **Sign in**, then **Sign in at CityU**: CityU's own page opens in a new window.
-Sign in there, and the window closes by itself. Then tick what you want and press **Download**. Other devices on the local
-network can search, or paste a library cookie to download.
+To download a paper:
 
-To copy the cookie, sign in at the library from the link in the form, press F12 on its page, open **Application**
-(**Storage** in Firefox and Safari), then **Cookies**, and copy the value of `ezproxy`. Anyone with it can use the library
-as you, so give it to nobody.
+1. Press a year. The library's list opens in a new tab, at the course if your browser can find it. CityU asks you to sign in
+   when it needs to.
+2. Open the paper, and save it to your downloads folder as you save any file.
+3. The program renames it within a second, e.g. `LW2903-2526A.pdf` to `LW2903 2025-2026 Semester A Exam Question.pdf`.
+   When you go back to the page, that year is dark blue. The page remembers this in your browser only.
 
-The program never sees your password. It takes only the library's cookie, which stays in your browser, and deletes the
-window's data afterwards. It asks the library only when you sign in or download, and its requests say that they come from a
-program. Only devices on your local network can open the page. Press Ctrl+C in the terminal to stop it.
+Your own browser does the signing in and the downloading. The program never contacts the library, and sees no password or
+cookie. With Deno it is not allowed to: `deno task start` gives it port 80 and no other network access.
+
+It renames only PDFs that are named as the library names its papers, for a course in the catalogue, also those that were in
+the folder before it started. It never replaces a file: a second copy keeps its name. When there are two papers in a term, or
+the term is not known, the library's name stays at the end in brackets.
+
+If your browser saves somewhere other than `Downloads` in your home folder, set `DOWNLOADS` before you start it. In
+PowerShell:
+
+```powershell
+$env:DOWNLOADS = "D:\Papers"; deno task start
+```
+
+On macOS and Linux:
+
+```sh
+DOWNLOADS=~/Papers deno task start
+```
+
+Only devices on your local network can open the page. The links work on them too, but files are renamed only on the computer
+that runs the program. Press Ctrl+C in the terminal to stop it.
 
 ## Publish it on GitHub Pages
 
@@ -86,8 +100,7 @@ program. Only devices on your local network can open the page. Press Ctrl+C in t
 2. In the repository, open **Settings**, then **Pages**, and set **Source** to **GitHub Actions**.
 3. Open **Actions**, choose **Publish**, and press **Run workflow**. The page's address shows when it finishes.
 
-Only the folder `page` is published, so nothing for signing in or downloading is on the web. After that, every push publishes
-the page again. To look at it on your own computer, open `page/index.html`.
+Only the folder `page` is published. After that, every push publishes the page again. To look at it on your own computer, open `page/index.html`.
 
 ## Keep it up to date
 
@@ -95,9 +108,9 @@ The library's catalogue does not let other sites' pages read it, so the page has
 the copy is at the top of the page.
 
 Once the page is published, GitHub checks the catalogue on the 1st, 11th and 21st of each month. When the library has new
-papers, **New papers** appears at the top of the page: press it to see them. On your own computer they are already ticked,
-after a `git pull`. The check reads only the public catalogue and needs no sign-in, so it cannot download the papers. If it fails, GitHub sends
-you a mail and the page stays as it is.
+papers, **New papers** appears at the top of the page: press it to see them. On your own computer, run `git pull`
+first. The check reads only the public catalogue and needs no sign-in. If it fails, GitHub sends you a mail and the page
+stays as it is.
 
 Each check is committed to the repository, so run `git pull` before you push changes of your own.
 
@@ -128,8 +141,8 @@ It does not update itself.
 | `page/glass.js`                                     | The WebGL2 Liquid Glass engine for the home page, taken from [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (MIT). Falls back to plain frosted CSS without WebGL2.                                                              |
 | `page/theme.js`                                     | Switches and saves light and dark themes across both pages.                                                                                                                                                                                     |
 | `page/search.html`, `page/style.css`, `page/app.js` | The course finder. |
-| `local.mjs`, `deno.json` | The site on your own computer: it serves `page`, adds what is in `local`, and fetches papers from the library. |
-| `local/` | Signing in and downloading: the parts of the page, `download.js`, `library.js` for the lists and papers, and `zip.js` for the ZIP. It is not published. |
+| `local.mjs`, `deno.json` | The site on your own computer: it serves `page` with what is in `local`, and renames the papers you save. |
+| `local/` | What is added on your own computer: `papers.js` makes the years links, and `panel.html` says how to download. It is not published. |
 | `page/motion.js`                                    | Shared button motion and page transitions used by both `index.html` and `search.html`. Springs and ideas come from [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (MIT). With "reduce motion" on in your system, nothing moves. |
 | `page/catalogue.js`                                 | Which courses have papers in which year, written by `update.mjs`.                                                                                                                                                                               |
 | `page/programmes.js`                                | The JUPAS programmes and their courses.                                                                                                                                                                                                         |

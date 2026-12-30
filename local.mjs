@@ -1,18 +1,18 @@
 /**
- * The site on your own computer, where it can also download: a browser lets no page read the
- * library's papers itself, so this program fetches them. To sign in it opens CityU's own
- * page in a separate browser window and takes the library's cookie from there; the password
- * stays in that window.
+ * The site on your own computer, where each year opens the library's list in your own
+ * browser. You sign in and download there yourself; this program never contacts the library.
+ * It only renames the papers that arrive in your downloads folder, e.g. MA1200-2425A.pdf to
+ * "MA1200 2024-2025 Semester A Exam Question.pdf".
  *
  * Run it with Deno (deno task start) or with Node.js 22 or newer (node local.mjs), and stop
  * it with Ctrl+C.
  */
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync, readFileSync, watch } from "node:fs";
+import { open, readdir, readFile, rename } from "node:fs/promises";
 import { createServer } from "node:http";
-import { hostname, networkInterfaces, tmpdir } from "node:os";
+import { homedir, hostname, networkInterfaces } from "node:os";
 import { join } from "node:path";
 
 // Accept devices on the local network.
@@ -22,7 +22,6 @@ const PORT = 80;
 const LOCAL_ORIGIN = "http://127.0.0.1";
 // The page as GitHub Pages has it, and what only this program adds to it.
 const FOLDERS = ["page", "local"];
-const SCRIPTS = ["zip.js", "library.js", "download.js"];
 // The files in them, and nothing in another folder.
 const FILE_PATTERN = /^\/([\w-]+\.(html|css|js|jpg))$/;
 const TYPES = {
@@ -31,51 +30,37 @@ const TYPES = {
   js: "text/javascript; charset=utf-8",
   jpg: "image/jpeg",
 };
-// CityU's own sign-in, which then shows one of the library's lists.
-const SIGN_IN_URL =
-  "https://ezproxy.cityu.edu.hk/login?url=" +
-  "http://lbdata.cityu.edu.hk/exam_paper/2024-2025/MA/index.html";
-// The library through EZproxy, which redirects to its sign-in without a good cookie.
-const LIBRARY_HOST = "lbdata.cityu.edu.hk.ezproxy.cityu.edu.hk";
-const LIBRARY = `http://${LIBRARY_HOST}`;
-// The only addresses fetched: lists and papers, e.g. /exam_paper/2024-2025/MA/index.html.
-const PATH_PATTERN = /^\/exam_paper\/\d{4}-\d{4}\/\w+\/[^/]+\.(?:html|pdf)$/i;
-// One cookie value, so nothing else can be put in the header.
-const COOKIE_PATTERN = /^[^\s;,"]+$/;
-// A scanned paper can be several MB.
-const TIMEOUT_MS = 60_000;
-// Time enough to look for a phone and approve the sign-in on it.
-const SIGN_IN_MS = 10 * 60_000;
-// Browsers that can be asked for a cookie, where each system installs them.
-const { ProgramFiles, LOCALAPPDATA, "ProgramFiles(x86)": ProgramFilesX86 } = process.env;
-const BROWSERS = {
-  win32: [
-    `${ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe`,
-    `${ProgramFilesX86}\\Google\\Chrome\\Application\\chrome.exe`,
-    `${LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
-    `${ProgramFilesX86}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    `${ProgramFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
-  ],
-  darwin: [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  ],
-  linux: [
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/microsoft-edge",
-    "/usr/bin/brave-browser",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ],
+// Where the browser saves papers; set DOWNLOADS when it is another folder.
+const DOWNLOADS = process.env.DOWNLOADS ?? join(homedir(), "Downloads");
+// The library's name for a paper, e.g. MA1200-2425A.pdf, CM1341_N-9899A.pdf (one of two in a
+// term) or AC4270-96S.pdf (summer 1996). A browser adds (1) when there is one already.
+// Groups: the course, the part after it, the year and the term.
+const PAPER_PATTERN =
+  /^([A-Z]+\d[A-Z0-9]*)(_\w+)?-(\d{4}|\d{2})([A-Z]{1,2})(?: ?\(\d+\))?\.pdf$/i;
+const TERM_NAMES = {
+  A: "Semester A",
+  B: "Semester B",
+  S: "Summer Term",
+  // A paper for a course that runs the whole year.
+  AB: "Semester A and B",
 };
+// Said in the library's name when a paper is not an ordinary one, the questions of an exam.
+const MIDTERM_PATTERN = /mid-?_?term/i;
+const ANSWER_PATTERN = /answer|solution|marking/i;
+// A paper that has been renamed. Groups: the course and its academic year.
+const RENAMED_PATTERN = /^([A-Z]+\d[A-Z0-9]*) (\d{4}-\d{4}) .+\.pdf$/;
+// The browser finishes a file in several steps, so they are taken together.
+const SETTLE_MS = 500;
+// A virus scanner or a PDF reader may hold on to a file, so it is tried again later.
+const RETRY_MS = 5000;
 // The program that opens an address in the default browser.
 const OPENERS = { win32: "explorer", darwin: "open", linux: "xdg-open" };
 
-// The sign-in window that is open: a second click waits for the same one.
-let signingIn = null;
+// Every course with papers, to tell the library's files from others with a similar name.
+const catalogue = readFileSync(join(import.meta.dirname, "page", "catalogue.js"), "utf8");
+const courses = new Set(catalogue.match(/\b[A-Z]+\d[A-Z0-9]*\b/g));
+// The next look at the downloads folder, when one is due.
+let nextLook = null;
 
 /**
  * Strip the IPv4-mapped IPv6 prefix so IPv4 checks work consistently.
@@ -196,7 +181,7 @@ function parseAllowedHost(hostHeader) {
  *     Mandatory:
  *         - request (IncomingMessage): From the browser.
  * Returns:
- *     Promise<Response>: A file of the page, a list or paper, or the cookie of a sign-in.
+ *     Promise<Response>: A file of the page, or which papers are in the downloads folder.
  */
 async function answer({ method, url, headers, socket }) {
   const clientAddress = normalizeAddress(socket?.remoteAddress ?? "");
@@ -218,30 +203,17 @@ async function answer({ method, url, headers, socket }) {
   }
 
   const { pathname } = new URL(url, LOCAL_ORIGIN);
-  if (method === "POST" && pathname === "/sign-in") {
-    if (!isLoopbackAddress(clientAddress)) {
-      return Response.json(
-        {
-          error:
-            "Sign in at CityU is only available on the computer running this server. Paste your library cookie instead.",
-        },
-        { status: 403 },
-      );
-    }
-    signingIn ??= signIn().finally(() => {
-      signingIn = null;
-    });
-    try {
-      return Response.json({ cookie: await signingIn });
-    } catch (error) {
-      return Response.json({ error: error.message }, { status: 502 });
-    }
-  }
   if (method !== "GET") {
     return new Response("Not found", { status: 404 });
   }
-  if (pathname.startsWith("/exam_paper/")) {
-    return await fetchFromLibrary(pathname, headers["x-library-cookie"] ?? "");
+  if (pathname === "/downloads") {
+    if (!isLoopbackAddress(clientAddress)) {
+      // The folder is on this computer, and another device downloads to its own.
+      return new Response("Files are renamed only on the computer running this server.", {
+        status: 403,
+      });
+    }
+    return Response.json({ folder: DOWNLOADS, papers: await listPapers() });
   }
 
   const filePath = pathname.replace(/^\/$/, "/index.html");
@@ -252,7 +224,7 @@ async function answer({ method, url, headers, socket }) {
   }
   let body = await readFile(path);
   if (name === "search.html") {
-    body = await addDownload(body.toString());
+    body = await addLocalPart(body.toString());
   }
 
   return new Response(body, {
@@ -281,163 +253,170 @@ function findFile(name) {
 }
 
 /**
- * Add signing in and downloading to the finder, in the places marked for them.
+ * Add to the finder what only this program offers, in the places marked for it.
  *
  * Parameters:
  *     Mandatory:
  *         - page (string): page/search.html.
  * Returns:
- *     Promise<string>: The page with the parts and scripts of the folder local.
+ *     Promise<string>: The page with local/panel.html and local/papers.js.
  */
-async function addDownload(page) {
-  const signInPart = await readFile(findFile("sign-in.html"), "utf8");
-  const barPart = await readFile(findFile("bar.html"), "utf8");
-  let scripts = "";
-  for (const eachScript of SCRIPTS) {
-    scripts += `<script src="${eachScript}" defer></script>`;
-  }
+async function addLocalPart(page) {
+  const panel = await readFile(findFile("panel.html"), "utf8");
 
   return page
-    .replace(/<!-- local: sign-in -->[\s\S]*<!-- \/local: sign-in -->/, () => signInPart)
-    .replace("<!-- local: bar -->", () => barPart)
-    .replace("<!-- local: scripts -->", () => scripts);
+    .replace(/<!-- local: panel -->[\s\S]*<!-- \/local: panel -->/, () => panel)
+    .replace("<!-- local: script -->", () => '<script src="papers.js" defer></script>');
 }
 
 /**
- * Fetch a list or paper from the library with the user's cookie.
+ * List the renamed papers that are in the downloads folder.
+ *
+ * Returns:
+ *     Promise<string[]>: Course and year of each, e.g. ["MA1200 2024-2025"]; empty when there
+ *     is no such folder.
+ */
+async function listPapers() {
+  if (!existsSync(DOWNLOADS)) {
+    return [];
+  }
+  const found = new Set();
+  for (const eachFile of await readdir(DOWNLOADS)) {
+    const [, course, year] = RENAMED_PATTERN.exec(eachFile) ?? [];
+    if (course !== undefined) {
+      found.add(`${course} ${year}`);
+    }
+  }
+
+  return [...found];
+}
+
+/**
+ * Turn the year in the library's name for a paper into a full one.
  *
  * Parameters:
  *     Mandatory:
- *         - path (string): e.g. "/exam_paper/2024-2025/MA/index.html".
- *         - cookie (string): The value of ezproxy.
+ *         - digits (string): e.g. "2425" or "96".
  * Returns:
- *     Promise<Response>: The list or paper; else 400 a bad request, 401 the library wants a
- *     new sign-in, 502 the library failed, each with a message for the user.
+ *     string | null: e.g. "2024-2025" or "1996"; null when it is no academic year.
  */
-async function fetchFromLibrary(path, cookie) {
-  if (!PATH_PATTERN.test(path)) {
-    return new Response("Not a list or paper of the library.", { status: 400 });
+function readYear(digits) {
+  const first = Number(digits.slice(0, 2));
+  let century = 2000;
+  if (first >= 90) {
+    century = 1900;
   }
-  if (!COOKIE_PATTERN.test(cookie)) {
-    return new Response("Not a library cookie.", { status: 400 });
+  const start = century + first;
+  if (digits.length === 2) {
+    return String(start);
   }
-
-  let response;
-  try {
-    response = await fetch(LIBRARY + path, {
-      headers: { Cookie: `ezproxy=${cookie}` },
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (error) {
-    return new Response(`The library could not be reached: ${error.message}`, { status: 502 });
-  }
-  if (response.status >= 300 && response.status < 400) {
-    return new Response("The library wants a new sign-in.", { status: 401 });
-  }
-  if (!response.ok) {
-    return new Response(`The library answered HTTP ${response.status}.`, { status: 502 });
+  if (Number(digits.slice(2)) !== (start + 1) % 100) {
+    return null;
   }
 
-  const type = response.headers.get("Content-Type") ?? "application/octet-stream";
-  return new Response(response.body, {
-    headers: {
-      "Content-Type": type,
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return `${start}-${start + 1}`;
 }
 
 /**
- * Open CityU's sign-in in a browser window of its own, and wait until the library lets the
- * user in. The window has a fresh profile, which is deleted afterwards.
+ * Work out the full name of a paper from the library's.
  *
+ * Parameters:
+ *     Mandatory:
+ *         - file (string): e.g. "LW2903-2526A.pdf".
  * Returns:
- *     Promise<string>: The library's cookie, the value of ezproxy.
- * Raises:
- *     Error: There is no browser for it, the window was closed, or it took too long.
+ *     string | null: e.g. "LW2903 2025-2026 Semester A Exam Question.pdf"; null when it is
+ *     not one of the library's papers. The library's own name follows when there are two
+ *     papers in a term, or the term is not known.
  */
-async function signIn() {
-  const browser = (BROWSERS[process.platform] ?? []).find((path) => existsSync(path));
-  if (browser === undefined) {
-    throw new Error("This needs Chrome or Edge. Install one, or paste the cookie instead.");
+function namePaper(file) {
+  const [, code, part = "", digits, letters] = PAPER_PATTERN.exec(file) ?? [];
+  if (code === undefined || !courses.has(code.toUpperCase())) {
+    return null;
+  }
+  const year = readYear(digits);
+  if (year === null) {
+    return null;
   }
 
-  const profile = await mkdtemp(join(tmpdir(), "past-papers-"));
-  const window = spawn(
-    browser,
-    [
-      `--user-data-dir=${profile}`,
-      "--remote-debugging-port=0",
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--new-window",
-      SIGN_IN_URL,
-    ],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
-  const closed = new Promise((resolve) => window.once("close", resolve));
+  const term = TERM_NAMES[letters.toUpperCase()];
+  const words = [code.toUpperCase(), year];
+  if (term !== undefined) {
+    words.push(term);
+  }
+  if (MIDTERM_PATTERN.test(part)) {
+    words.push("Midterm");
+  } else {
+    words.push("Exam");
+  }
+  if (ANSWER_PATTERN.test(part)) {
+    words.push("Answer");
+  } else {
+    words.push("Question");
+  }
+  if (term === undefined || part !== "") {
+    words.push(`(${code}${part}-${digits}${letters})`);
+  }
+
+  return `${words.join(" ")}.pdf`;
+}
+
+/**
+ * Whether a file is a PDF that the browser has begun to fill: some browsers put an empty
+ * file there first.
+ *
+ * Parameters:
+ *     Mandatory:
+ *         - path (string): The file.
+ * Returns:
+ *     Promise<boolean>: True when it starts as a PDF does.
+ */
+async function isPDF(path) {
+  const file = await open(path);
   try {
-    return await waitForCookie(window);
+    const { buffer } = await file.read(Buffer.alloc(4), 0, 4, 0);
+    return buffer.toString("latin1") === "%PDF";
   } finally {
-    window.kill();
-    await closed;
-    // The browser's last processes may hold on to a file for a moment.
-    await rm(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    await file.close();
   }
 }
 
 /**
- * Wait until a browser window reaches the library, and read its cookie.
+ * Give the library's papers in the downloads folder their full names. A file is left as it
+ * is when there is one with that name already.
+ */
+async function renamePapers() {
+  for (const eachFile of await readdir(DOWNLOADS)) {
+    const name = namePaper(eachFile);
+    if (name === null || existsSync(join(DOWNLOADS, name))) {
+      continue;
+    }
+    const path = join(DOWNLOADS, eachFile);
+    try {
+      // Firefox keeps what it has so far in a .part file until it is done.
+      if (existsSync(`${path}.part`) || !(await isPDF(path))) {
+        continue;
+      }
+      await rename(path, join(DOWNLOADS, name));
+      console.log(`Renamed ${eachFile} to ${name}`);
+    } catch (error) {
+      console.error(`Could not rename ${eachFile} yet: ${error.message}`);
+      lookLater(RETRY_MS);
+    }
+  }
+}
+
+/**
+ * Look at the downloads folder after a while, once for all that happens until then.
  *
  * Parameters:
  *     Mandatory:
- *         - window (ChildProcess): The browser, started for remote debugging.
- * Returns:
- *     Promise<string>: The value of ezproxy.
- * Raises:
- *     Error: The window was closed, or it took too long.
+ *         - delay (number): In milliseconds.
  */
-function waitForCookie(window) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("The sign-in took too long. Try again.")),
-      SIGN_IN_MS,
-    );
-    window.once("error", reject);
-    window.once("close", () => {
-      clearTimeout(timer);
-      reject(new Error("The sign-in window was closed."));
-    });
-
-    let output = "";
-    window.stderr.on("data", function findAddress(data) {
-      // The browser says once where it can be asked.
-      output += data;
-      const [, address] = /DevTools listening on (ws:\S+)/.exec(output) ?? [];
-      if (address === undefined) {
-        return;
-      }
-      window.stderr.off("data", findAddress);
-      window.stderr.resume();
-      const socket = new WebSocket(address);
-      const send = (id, method, params) => socket.send(JSON.stringify({ id, method, params }));
-      socket.onopen = () => send(1, "Target.setDiscoverTargets", { discover: true });
-      socket.onmessage = (message) => {
-        const { id, method, params, result } = JSON.parse(message.data);
-        const place = URL.parse(params?.targetInfo?.url);
-        if (method === "Target.targetInfoChanged" && place?.host === LIBRARY_HOST) {
-          send(2, "Storage.getCookies", {});
-        }
-        const cookie = result?.cookies?.find(({ name }) => name === "ezproxy");
-        if (id === 2 && cookie !== undefined) {
-          clearTimeout(timer);
-          resolve(cookie.value);
-        }
-      };
-    });
-  });
+function lookLater(delay) {
+  clearTimeout(nextLook);
+  nextLook = setTimeout(() => {
+    renamePapers().catch((error) => console.error(error.message));
+  }, delay);
 }
 
 const server = createServer(async (request, reply) => {
@@ -472,6 +451,13 @@ server.listen(PORT, HOST, () => {
   console.log("  This computer: http://localhost/");
   for (const ip of listLanAddresses()) {
     console.log(`  Local network: http://${ip}/`);
+  }
+  if (existsSync(DOWNLOADS)) {
+    console.log(`Papers you save in ${DOWNLOADS} get their full names.`);
+    watch(DOWNLOADS, () => lookLater(SETTLE_MS));
+    lookLater(0);
+  } else {
+    console.log(`There is no folder ${DOWNLOADS}, so nothing is renamed. Set DOWNLOADS.`);
   }
   console.log("Press Ctrl+C to stop it.");
   if (process.env.NO_OPEN) {
