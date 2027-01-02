@@ -2,7 +2,7 @@
 // added has the last papers that were new, each with its course, year and department. Each
 // list has its academic year, its department, and the courses it has papers of.
 const CATALOGUE = {
-  updated: "2026-12-30",
+  updated: "2027-01-02",
   added: {"on":"2026-12-30","names":[]},
   lists: [
     ["2025-2026","BMS","BMS5009"],
